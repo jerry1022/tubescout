@@ -15,19 +15,48 @@ from typing import Any
 import yt_dlp
 
 from tubescout.analytics import classify_content_type, enrich_channel_stats
-from tubescout.models import ChannelStats, VideoMetrics
+from tubescout.captions import (
+    CaptionParseError,
+    choose_caption_format,
+    parse_caption_payload,
+    segments_to_text,
+)
+from tubescout.models import (
+    ChannelStats,
+    CommentsResult,
+    ResolveResult,
+    SuggestResult,
+    TranscriptResult,
+    VideoComment,
+    VideoDetails,
+    VideoMetrics,
+)
+from tubescout.net import USER_AGENT, default_urlopen, fetch_https_bytes
+from tubescout.questions import is_viewer_question
+from tubescout.suggest import SuggestParseError, parse_suggest_payload
 from tubescout.validate import (
     CHANNEL_ID_RE,
+    SUGGEST_HOST,
     ValidationError,
     YoutubeTarget,
     channel_browse_url,
+    validate_caption_url,
+    validate_resolve_target,
     validate_search_query,
+    validate_suggest_query,
+    validate_suggest_url,
+    validate_video_target,
     validate_youtube_target,
 )
 
 YOUTUBE_API_HOST = "www.googleapis.com"
 YOUTUBE_API_BASE = "https://www.googleapis.com/youtube/v3"
 YOUTUBE_RSS_HOST = "www.youtube.com"
+SUGGEST_BASE = f"https://{SUGGEST_HOST}/complete/search"
+CAPTION_MAX_BYTES = 5_000_000
+SUGGEST_MAX_BYTES = 256_000
+BATCH_VIDEO_MAX = 50
+COMMENT_LIMIT_MAX = 100
 RSS_ENTRY_RE = re.compile(r"<entry>(.*?)</entry>", re.DOTALL)
 RSS_VIDEO_ID_RE = re.compile(r"<yt:videoId>([A-Za-z0-9_-]{11})</yt:videoId>")
 RSS_PUBLISHED_RE = re.compile(r"<published>([^<]+)</published>")
@@ -85,6 +114,10 @@ def _video_url(video_id: str, content_type: str) -> str:
     return f"https://www.youtube.com/watch?v={video_id}"
 
 
+def _watch_url(video_id: str) -> str:
+    return f"https://www.youtube.com/watch?v={video_id}"
+
+
 class YoutubeEngine:
     """Fetch public YouTube metadata without requiring an API key."""
 
@@ -97,6 +130,7 @@ class YoutubeEngine:
         self.ydl_cls = ydl_cls or yt_dlp.YoutubeDL
         env_key = os.environ.get("YOUTUBE_API_KEY")
         self._api_key = api_key if api_key is not None else env_key
+        self._urlopen_injected = urlopen is not None
         self._urlopen = urlopen or urllib.request.urlopen
 
     def fetch_channel(self, target: str, limit: int = 12) -> ChannelStats:
@@ -159,6 +193,173 @@ class YoutubeEngine:
             videos = [video for video in videos if video.content_type == "long"]
         return videos[:limit]
 
+    def resolve_target(self, target: str) -> ResolveResult:
+        parsed = validate_resolve_target(target)
+        return ResolveResult(
+            kind=parsed.kind,
+            raw=parsed.raw,
+            canonical_url=parsed.canonical_url,
+            video_id=parsed.video_id,
+            channel_id=parsed.channel_id,
+            handle=parsed.handle,
+        )
+
+    def fetch_video(self, target: str) -> VideoDetails:
+        parsed = validate_video_target(target)
+        video_id = parsed.video_id or ""
+        api_details = self._lookup_api_video_details([video_id]).get(video_id)
+        info: dict[str, Any] | None = None
+        try:
+            info = self._extract(_watch_url(video_id), extract_flat=False)
+        except EngineError:
+            if not api_details:
+                raise
+        return _video_details_from_sources(video_id, parsed.canonical_url, info, api_details)
+
+    def fetch_videos(self, targets: list[str]) -> list[VideoDetails]:
+        if not targets:
+            raise ValidationError("Provide 1 to 50 video IDs or URLs.")
+        if len(targets) > BATCH_VIDEO_MAX:
+            raise ValidationError("Batch lookup supports at most 50 videos.")
+        parsed_targets = [validate_video_target(target) for target in targets]
+        video_ids = [parsed.video_id or "" for parsed in parsed_targets]
+        api_details = self._lookup_api_video_details(video_ids)
+        results: list[VideoDetails] = []
+        for parsed in parsed_targets:
+            video_id = parsed.video_id or ""
+            stats = api_details.get(video_id)
+            info: dict[str, Any] | None = None
+            if not stats or _api_details_incomplete(stats):
+                try:
+                    info = self._extract(_watch_url(video_id), extract_flat=False)
+                except EngineError:
+                    if not stats:
+                        raise
+            results.append(_video_details_from_sources(video_id, parsed.canonical_url, info, stats))
+        return results
+
+    def fetch_transcript(
+        self,
+        target: str,
+        *,
+        lang: str | None = None,
+        kind: str = "any",
+    ) -> TranscriptResult:
+        parsed = validate_video_target(target)
+        lang = _validate_lang(lang)
+        kind = _validate_caption_kind(kind)
+        video_id = parsed.video_id or ""
+        info = self._extract(
+            _watch_url(video_id),
+            extract_flat=False,
+            extra_opts={
+                "listsubtitles": True,
+                "writesubtitles": True,
+                "writeautomaticsub": True,
+            },
+        )
+        manual = info.get("subtitles") or {}
+        automatic = info.get("automatic_captions") or {}
+        available = sorted({*manual.keys(), *automatic.keys()} - {"live_chat"})
+        selected_lang, selected_kind, tracks = _select_caption_track(
+            manual,
+            automatic,
+            requested_lang=lang,
+            kind=kind,
+            preferred_lang=_first_str(info, "language"),
+        )
+        chosen = choose_caption_format(tracks)
+        if not chosen:
+            raise EngineError("No public caption track is available for that video.")
+        source_format = str(chosen.get("ext") or "vtt")
+        if chosen.get("data"):
+            raw = chosen["data"]
+            payload = raw.encode("utf-8") if isinstance(raw, str) else bytes(raw)
+        else:
+            caption_url = str(chosen.get("url") or "")
+            payload = self._fetch_caption_bytes(caption_url)
+        try:
+            segments = parse_caption_payload(payload, source_format)
+        except CaptionParseError as exc:
+            raise EngineError(str(exc)) from exc
+        if not segments:
+            raise EngineError("Caption track was empty after parsing.")
+        canonical = _canonical_video_url(video_id, parsed.canonical_url, info)
+        return TranscriptResult(
+            video_id=video_id,
+            canonical_url=canonical,
+            language=selected_lang,
+            kind=selected_kind,
+            source_format=source_format,
+            text=segments_to_text(segments),
+            segments=segments,
+            available_languages=available,
+        )
+
+    def fetch_comments(
+        self,
+        target: str,
+        *,
+        limit: int = 30,
+        sort: str = "top",
+        questions_only: bool = False,
+    ) -> CommentsResult:
+        parsed = validate_video_target(target)
+        limit = _clamp_limit(limit, maximum=COMMENT_LIMIT_MAX)
+        sort = _validate_comment_sort(sort)
+        video_id = parsed.video_id or ""
+        comments = self._comments_via_api(video_id, limit=limit, sort=sort)
+        if comments is None:
+            comments = self._comments_via_ytdlp(video_id, limit=limit, sort=sort)
+        for comment in comments:
+            comment.is_question = is_viewer_question(comment.text)
+        questions = [comment for comment in comments if comment.is_question]
+        visible = questions if questions_only else comments
+        return CommentsResult(
+            video_id=video_id,
+            canonical_url=parsed.canonical_url
+            if "/shorts/" in parsed.canonical_url
+            else _watch_url(video_id),
+            sort=sort,
+            comments=visible,
+            viewer_questions=questions,
+        )
+
+    def search_suggest(
+        self,
+        query: str,
+        *,
+        lang: str | None = None,
+        region: str | None = None,
+    ) -> SuggestResult:
+        cleaned = validate_suggest_query(query)
+        lang = _validate_lang(lang)
+        region = _validate_region(region)
+        params = {
+            "client": "youtube",
+            "ds": "yt",
+            "q": cleaned,
+        }
+        if lang:
+            params["hl"] = lang
+        if region:
+            params["gl"] = region
+        url = f"{SUGGEST_BASE}?{urllib.parse.urlencode(params)}"
+        validate_suggest_url(url)
+        payload = fetch_https_bytes(
+            url,
+            validator=validate_suggest_url,
+            urlopen=self._http_opener(validate_suggest_url),
+            timeout=20,
+            max_bytes=SUGGEST_MAX_BYTES,
+            error_cls=EngineError,
+        )
+        try:
+            suggestions = parse_suggest_payload(payload)
+        except SuggestParseError as exc:
+            raise EngineError(str(exc)) from exc
+        return SuggestResult(query=cleaned, lang=lang, region=region, suggestions=suggestions)
+
     def _resolve_channel_url(self, parsed: YoutubeTarget) -> str:
         if parsed.kind != "video":
             return channel_browse_url(parsed)
@@ -189,6 +390,7 @@ class YoutubeEngine:
         playlistend: int | None = None,
         lang: str | None = None,
         region: str | None = None,
+        extra_opts: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         # Defense in depth: never hand yt-dlp an unvalidated URL except ytsearch queries
         # constructed internally after keyword validation.
@@ -217,6 +419,10 @@ class YoutubeEngine:
             opts["extractor_args"] = extractor_args
         if region:
             opts["geo_bypass_country"] = region
+        if extra_opts:
+            opts.update(extra_opts)
+            opts["allowed_extractors"] = ALLOWED_EXTRACTORS
+            opts["skip_download"] = True
 
         try:
             with self.ydl_cls(opts) as ydl:
@@ -300,7 +506,7 @@ class YoutubeEngine:
         request = urllib.request.Request(  # noqa: S310 - host is pinned to www.youtube.com
             rss_url,
             method="GET",
-            headers={"User-Agent": "TubeScout/0.1 (+https://github.com/jerry1022/tubescout)"},
+            headers={"User-Agent": USER_AGENT},
         )
         try:
             with self._urlopen(request, timeout=20) as response:
@@ -455,6 +661,150 @@ class YoutubeEngine:
             return message.replace(self._api_key, "***")
         return message
 
+    def _http_opener(self, validator: Any) -> UrlOpen:
+        if self._urlopen_injected:
+            return self._urlopen
+        return default_urlopen(validator)
+
+    def _fetch_caption_bytes(self, url: str) -> bytes:
+        return fetch_https_bytes(
+            url,
+            validator=validate_caption_url,
+            urlopen=self._http_opener(validate_caption_url),
+            timeout=20,
+            max_bytes=CAPTION_MAX_BYTES,
+            error_cls=EngineError,
+        )
+
+    def _lookup_api_video_details(self, video_ids: list[str]) -> dict[str, dict[str, Any]]:
+        if not self._api_key or not video_ids:
+            return {}
+        results: dict[str, dict[str, Any]] = {}
+        try:
+            for offset in range(0, len(video_ids), 50):
+                chunk = [video_id for video_id in video_ids[offset : offset + 50] if video_id]
+                if not chunk:
+                    continue
+                payload = self._api_get(
+                    "videos",
+                    {
+                        "part": "snippet,statistics,contentDetails",
+                        "id": ",".join(chunk),
+                    },
+                )
+                for item in payload.get("items") or []:
+                    video_id = item.get("id")
+                    if not video_id:
+                        continue
+                    snippet = item.get("snippet") or {}
+                    statistics = item.get("statistics") or {}
+                    details = item.get("contentDetails") or {}
+                    results[video_id] = {
+                        "title": snippet.get("title"),
+                        "description": snippet.get("description"),
+                        "view_count": _safe_int(statistics.get("viewCount")),
+                        "like_count": _safe_int(statistics.get("likeCount")),
+                        "comment_count": _safe_int(statistics.get("commentCount")),
+                        "duration_seconds": _iso8601_duration_to_seconds(details.get("duration")),
+                        "upload_date": _normalize_date((snippet.get("publishedAt") or "")[:10]),
+                        "channel_id": snippet.get("channelId"),
+                        "channel_title": snippet.get("channelTitle"),
+                        "tags": [str(tag) for tag in (snippet.get("tags") or []) if tag],
+                        "categories": [str(snippet["categoryId"])] if snippet.get("categoryId") else [],
+                    }
+        except EngineError:
+            return {}
+        return results
+
+    def _comments_via_api(
+        self, video_id: str, *, limit: int, sort: str
+    ) -> list[VideoComment] | None:
+        if not self._api_key:
+            return None
+        try:
+            payload = self._api_get(
+                "commentThreads",
+                {
+                    "part": "snippet",
+                    "videoId": video_id,
+                    "maxResults": str(min(limit, 100)),
+                    "order": "relevance" if sort == "top" else "time",
+                    "textFormat": "plainText",
+                },
+            )
+        except EngineError:
+            return None
+        comments: list[VideoComment] = []
+        for item in payload.get("items") or []:
+            snippet = ((item.get("snippet") or {}).get("topLevelComment") or {}).get("snippet") or {}
+            text = str(snippet.get("textDisplay") or snippet.get("textOriginal") or "").strip()
+            if not text:
+                continue
+            comments.append(
+                VideoComment(
+                    comment_id=item.get("id"),
+                    author=snippet.get("authorDisplayName"),
+                    author_handle=_handle_from_author(
+                        snippet.get("authorDisplayName"),
+                        snippet.get("authorChannelUrl"),
+                    ),
+                    text=text,
+                    like_count=_safe_int(snippet.get("likeCount")),
+                    reply_count=_safe_int((item.get("snippet") or {}).get("totalReplyCount")),
+                    timestamp=None,
+                    published_at=snippet.get("publishedAt"),
+                )
+            )
+            if len(comments) >= limit:
+                break
+        return comments
+
+    def _comments_via_ytdlp(self, video_id: str, *, limit: int, sort: str) -> list[VideoComment]:
+        info = self._extract(
+            _watch_url(video_id),
+            extract_flat=False,
+            extra_opts={
+                "getcomments": True,
+                "extractor_args": {
+                    "youtube": {
+                        "comment_sort": [sort],
+                        "max_comments": [str(limit + limit * 2), str(limit), str(limit * 2), "5"],
+                    }
+                },
+            },
+        )
+        raw_comments = info.get("comments") or []
+        replies_by_parent: dict[str, int] = {}
+        parents: list[dict[str, Any]] = []
+        for item in raw_comments:
+            if not isinstance(item, dict):
+                continue
+            parent = item.get("parent") or "root"
+            if parent != "root":
+                replies_by_parent[str(parent)] = replies_by_parent.get(str(parent), 0) + 1
+                continue
+            parents.append(item)
+        comments: list[VideoComment] = []
+        for item in parents[:limit]:
+            text = str(item.get("text") or "").strip()
+            if not text:
+                continue
+            comment_id = str(item.get("id")) if item.get("id") else None
+            timestamp = _safe_int(item.get("timestamp"))
+            comments.append(
+                VideoComment(
+                    comment_id=comment_id,
+                    author=item.get("author"),
+                    author_handle=_handle_from_author(item.get("author"), item.get("author_url")),
+                    text=text,
+                    like_count=_safe_int(item.get("like_count")),
+                    reply_count=replies_by_parent.get(comment_id or "", 0),
+                    timestamp=timestamp,
+                    published_at=_iso_from_timestamp(timestamp) or item.get("_time_text"),
+                )
+            )
+        return comments
+
 
 class _QuietLogger:
     def debug(self, message: str) -> None:
@@ -578,3 +928,184 @@ def _apply_stats(video: VideoMetrics, stats: dict[str, Any]) -> None:
         duration_seconds=video.duration_seconds,
         hinted=hinted or ("short" if video.content_type == "short" else None),
     )
+
+
+YOUTUBE_CATEGORY_NAMES = {
+    "1": "Film & Animation",
+    "2": "Autos & Vehicles",
+    "10": "Music",
+    "15": "Pets & Animals",
+    "17": "Sports",
+    "19": "Travel & Events",
+    "20": "Gaming",
+    "22": "People & Blogs",
+    "23": "Comedy",
+    "24": "Entertainment",
+    "25": "News & Politics",
+    "26": "Howto & Style",
+    "27": "Education",
+    "28": "Science & Technology",
+}
+
+
+def _api_details_incomplete(stats: dict[str, Any]) -> bool:
+    return not stats.get("title") or stats.get("view_count") is None or stats.get("duration_seconds") is None
+
+
+def _video_details_from_sources(
+    video_id: str,
+    requested_canonical: str,
+    info: dict[str, Any] | None,
+    api_stats: dict[str, Any] | None,
+) -> VideoDetails:
+    info = info or {}
+    api_stats = api_stats or {}
+    webpage_url = _first_str(info, "webpage_url", "original_url") or requested_canonical
+    duration = api_stats.get("duration_seconds")
+    if duration is None:
+        duration = _safe_int(info.get("duration"))
+    hinted = None
+    media_type = str(info.get("media_type") or "")
+    if media_type == "short" or "/shorts/" in (webpage_url or "") or "/shorts/" in requested_canonical:
+        hinted = "short"
+    content_type = classify_content_type(url=webpage_url, duration_seconds=duration, hinted=hinted)
+    canonical = _video_url(video_id, content_type)
+    tags = api_stats.get("tags") or info.get("tags") or []
+    categories = info.get("categories") or api_stats.get("categories") or []
+    named_categories = [
+        YOUTUBE_CATEGORY_NAMES.get(str(item), str(item)) for item in categories if item
+    ]
+    channel_id = api_stats.get("channel_id") or info.get("channel_id")
+    handle = _normalize_handle(_first_str(info, "uploader_id", "channel"))
+    channel_url = _first_str(info, "channel_url", "uploader_url")
+    if not channel_url and channel_id:
+        channel_url = f"https://www.youtube.com/channel/{channel_id}"
+    return VideoDetails(
+        video_id=video_id,
+        title=str(api_stats.get("title") or info.get("title") or video_id),
+        url=canonical,
+        canonical_url=canonical,
+        content_type=content_type,  # type: ignore[arg-type]
+        is_short=content_type == "short",
+        view_count=api_stats.get("view_count")
+        if api_stats.get("view_count") is not None
+        else _safe_int(info.get("view_count")),
+        like_count=api_stats.get("like_count")
+        if api_stats.get("like_count") is not None
+        else _safe_int(info.get("like_count")),
+        comment_count=api_stats.get("comment_count")
+        if api_stats.get("comment_count") is not None
+        else _safe_int(info.get("comment_count")),
+        duration_seconds=duration,
+        upload_date=api_stats.get("upload_date")
+        or _normalize_date(info.get("upload_date") or info.get("release_date"))
+        or _date_from_timestamp(info.get("timestamp") or info.get("release_timestamp")),
+        channel_id=channel_id,
+        channel_title=api_stats.get("channel_title") or info.get("channel") or info.get("uploader"),
+        channel_handle=handle,
+        channel_url=channel_url,
+        description=api_stats.get("description") or _first_str(info, "description"),
+        tags=[str(tag) for tag in tags if tag],
+        categories=named_categories,
+    )
+
+
+def _canonical_video_url(video_id: str, requested: str, info: dict[str, Any]) -> str:
+    webpage_url = _first_str(info, "webpage_url") or requested
+    duration = _safe_int(info.get("duration"))
+    hinted = "short" if "/shorts/" in (webpage_url or "") or "/shorts/" in requested else None
+    content_type = classify_content_type(url=webpage_url, duration_seconds=duration, hinted=hinted)
+    return _video_url(video_id, content_type)
+
+
+def _validate_caption_kind(kind: str) -> str:
+    cleaned = (kind or "any").strip().lower()
+    if cleaned not in {"manual", "auto", "any"}:
+        raise ValidationError("kind must be manual, auto, or any.")
+    return cleaned
+
+
+def _validate_comment_sort(sort: str) -> str:
+    cleaned = (sort or "top").strip().lower()
+    if cleaned == "newest":
+        cleaned = "new"
+    if cleaned not in {"top", "new"}:
+        raise ValidationError("sort must be top or new.")
+    return cleaned
+
+
+def _select_caption_track(
+    manual: dict[str, Any],
+    automatic: dict[str, Any],
+    *,
+    requested_lang: str | None,
+    kind: str,
+    preferred_lang: str | None,
+) -> tuple[str, str, list[dict[str, Any]]]:
+    pools: list[tuple[str, dict[str, Any]]] = []
+    if kind in {"manual", "any"}:
+        pools.append(("manual", manual))
+    if kind in {"auto", "any"}:
+        pools.append(("auto", automatic))
+    lang_candidates = _caption_lang_candidates(requested_lang, preferred_lang)
+    for selected_kind, pool in pools:
+        tracks_by_lang = {
+            str(lang): tracks
+            for lang, tracks in pool.items()
+            if lang != "live_chat" and isinstance(tracks, list)
+        }
+        for candidate in lang_candidates:
+            match = _match_caption_lang(tracks_by_lang, candidate)
+            if match:
+                return match, selected_kind, tracks_by_lang[match]
+        if not requested_lang and tracks_by_lang:
+            first_lang = next(iter(tracks_by_lang))
+            return first_lang, selected_kind, tracks_by_lang[first_lang]
+    raise EngineError("No public caption track matched the requested language or kind.")
+
+
+def _caption_lang_candidates(requested: str | None, preferred: str | None) -> list[str]:
+    candidates: list[str] = []
+    for value in (requested, preferred, "en", "zh-TW", "zh-Hant", "zh"):
+        if not value:
+            continue
+        cleaned = value.replace("_", "-")
+        for item in (cleaned, cleaned.split("-")[0], f"{cleaned}-orig"):
+            if item not in candidates:
+                candidates.append(item)
+        if requested:
+            break
+    return candidates
+
+
+def _match_caption_lang(tracks_by_lang: dict[str, list[dict[str, Any]]], candidate: str) -> str | None:
+    lowered = candidate.lower()
+    for lang in tracks_by_lang:
+        if lang.lower() == lowered:
+            return lang
+    for lang in tracks_by_lang:
+        if lang.lower().startswith(f"{lowered}-") or lang.lower().endswith(f"-{lowered}"):
+            return lang
+    return None
+
+
+def _handle_from_author(author: str | None, author_url: str | None) -> str | None:
+    if author_url:
+        parsed = urllib.parse.urlparse(author_url)
+        host = (parsed.hostname or "").lower()
+        if host in {"youtube.com", "www.youtube.com", "m.youtube.com"}:
+            segments = [segment for segment in parsed.path.split("/") if segment]
+            if segments and segments[0].startswith("@"):
+                return segments[0]
+    if author and author.startswith("@"):
+        return author
+    return author
+
+
+def _iso_from_timestamp(value: int | None) -> str | None:
+    if value is None or value <= 0:
+        return None
+    try:
+        return datetime.fromtimestamp(value, tz=timezone.utc).replace(microsecond=0).isoformat()
+    except (OverflowError, OSError, ValueError):
+        return None

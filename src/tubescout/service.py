@@ -8,7 +8,16 @@ from tubescout.analytics import apply_search_outliers, sort_videos, top_outliers
 from tubescout.engine import YoutubeEngine
 from tubescout.formatters import channel_payload
 from tubescout.i18n import normalize_lang
-from tubescout.models import ChannelStats, SnapshotResult, VideoMetrics
+from tubescout.models import (
+    ChannelStats,
+    CommentsResult,
+    ResolveResult,
+    SnapshotResult,
+    SuggestResult,
+    TranscriptResult,
+    VideoDetails,
+    VideoMetrics,
+)
 from tubescout.storage import delta_against_latest, save_snapshot
 from tubescout.validate import ValidationError, validate_youtube_target
 
@@ -93,3 +102,68 @@ def weekly_report(
         "channel": channel,
         "snapshot": snapshot,
     }
+
+
+def resolve_url(target: str) -> ResolveResult:
+    engine = get_engine()
+    resolver = getattr(engine, "resolve_target", None)
+    if callable(resolver):
+        return resolver(target)
+    from tubescout.validate import validate_resolve_target
+
+    parsed = validate_resolve_target(target)
+    return ResolveResult(
+        kind=parsed.kind,
+        raw=parsed.raw,
+        canonical_url=parsed.canonical_url,
+        video_id=parsed.video_id,
+        channel_id=parsed.channel_id,
+        handle=parsed.handle,
+    )
+
+
+def video_details(target: str) -> VideoDetails:
+    return get_engine().fetch_video(target)
+
+
+def videos_batch(targets: list[str]) -> list[VideoDetails]:
+    if not 1 <= len(targets) <= 50:
+        raise ValidationError("Provide 1 to 50 video IDs or URLs.")
+    return get_engine().fetch_videos(targets)
+
+
+def video_transcript(
+    target: str,
+    *,
+    lang: str | None = None,
+    kind: str = "any",
+) -> TranscriptResult:
+    if kind not in {"manual", "auto", "any"}:
+        raise ValidationError("kind must be manual, auto, or any.")
+    return get_engine().fetch_transcript(target, lang=lang, kind=kind)
+
+
+def video_comments(
+    target: str,
+    *,
+    limit: int = 30,
+    sort: str = "top",
+    questions_only: bool = False,
+) -> CommentsResult:
+    if sort not in {"top", "new", "newest"}:
+        raise ValidationError("sort must be top or new.")
+    return get_engine().fetch_comments(
+        target,
+        limit=limit,
+        sort=sort,
+        questions_only=questions_only,
+    )
+
+
+def search_suggest(
+    query: str,
+    *,
+    lang: str | None = None,
+    region: str | None = None,
+) -> SuggestResult:
+    return get_engine().search_suggest(query, lang=lang, region=region)

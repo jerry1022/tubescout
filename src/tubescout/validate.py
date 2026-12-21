@@ -12,6 +12,7 @@ CHANNEL_ID_RE = re.compile(r"^UC[A-Za-z0-9_-]{22}$")
 VIDEO_ID_RE = re.compile(r"^[A-Za-z0-9_-]{11}$")
 CUSTOM_NAME_RE = re.compile(r"^[A-Za-z0-9._-]{1,100}$")
 SEARCH_QUERY_MAX = 200
+SUGGEST_QUERY_MIN = 1
 
 ALLOWED_HOSTS = frozenset(
     {
@@ -22,6 +23,31 @@ ALLOWED_HOSTS = frozenset(
         "www.youtu.be",
     }
 )
+
+# Caption tracks from yt-dlp must stay on YouTube/Google HTTPS hosts.
+CAPTION_EXACT_HOSTS = frozenset(
+    {
+        "youtube.com",
+        "www.youtube.com",
+        "m.youtube.com",
+        "youtu.be",
+        "www.youtu.be",
+        "youtube-nocookie.com",
+        "www.youtube-nocookie.com",
+        "googlevideo.com",
+        "googleapis.com",
+        "www.googleapis.com",
+        "youtube.googleapis.com",
+        "youtubei.googleapis.com",
+    }
+)
+CAPTION_HOST_SUFFIXES = (
+    ".youtube.com",
+    ".youtube-nocookie.com",
+    ".googlevideo.com",
+    ".googleapis.com",
+)
+SUGGEST_HOST = "suggestqueries.google.com"
 
 CHANNEL_TAB_SUFFIXES = frozenset(
     {"", "videos", "shorts", "streams", "featured", "about", "playlists", "community"}
@@ -58,6 +84,100 @@ def validate_search_query(query: str) -> str:
     if lowered.startswith(("file:", "javascript:", "data:", "ftp:", "http://", "https://")):
         raise ValidationError("Search query must be keywords, not a URL or local path.")
     return cleaned
+
+
+def validate_video_target(value: str) -> YoutubeTarget:
+    """Accept an 11-character video ID or a public YouTube video URL."""
+    if value is None:
+        raise ValidationError("YouTube video target is required.")
+    raw = value.strip()
+    if not raw:
+        raise ValidationError("YouTube video target is required.")
+    if "\x00" in raw or any(ord(ch) < 32 for ch in raw):
+        raise ValidationError("YouTube video target contains invalid control characters.")
+    if VIDEO_ID_RE.fullmatch(raw):
+        return YoutubeTarget(
+            kind="video",
+            raw=raw,
+            canonical_url=f"https://www.youtube.com/watch?v={raw}",
+            video_id=raw,
+        )
+    parsed = validate_youtube_target(raw)
+    if parsed.kind != "video" or not parsed.video_id:
+        raise ValidationError("Target must be an 11-character video ID or a YouTube video URL.")
+    return parsed
+
+
+def validate_resolve_target(value: str) -> YoutubeTarget:
+    """Accept a video ID/URL or a channel handle, ID, or URL."""
+    if value is None:
+        raise ValidationError("YouTube target is required.")
+    raw = value.strip()
+    if VIDEO_ID_RE.fullmatch(raw):
+        return validate_video_target(raw)
+    return validate_youtube_target(raw)
+
+
+def validate_suggest_query(query: str) -> str:
+    cleaned = validate_search_query(query)
+    if len(cleaned) < SUGGEST_QUERY_MIN:
+        raise ValidationError("Suggest query is required.")
+    return cleaned
+
+
+def hostname_matches(host: str, exact: frozenset[str], suffixes: tuple[str, ...] = ()) -> bool:
+    cleaned = (host or "").lower().rstrip(".")
+    if not cleaned or ":" in cleaned or cleaned.replace(".", "").isdigit():
+        return False
+    if cleaned in exact:
+        return True
+    return any(cleaned.endswith(suffix) and cleaned != suffix[1:] for suffix in suffixes)
+
+
+def validate_https_allowlisted_url(
+    url: str,
+    *,
+    exact_hosts: frozenset[str],
+    suffixes: tuple[str, ...] = (),
+    purpose: str = "URL",
+) -> str:
+    """Reject non-HTTPS, credentialed, IP, or unexpected-host URLs before fetching."""
+    if not url or not isinstance(url, str):
+        raise ValidationError(f"{purpose} is required.")
+    raw = url.strip()
+    if "\x00" in raw or any(ord(ch) < 32 for ch in raw):
+        raise ValidationError(f"{purpose} contains invalid control characters.")
+    parsed = urlparse(raw)
+    if parsed.scheme.lower() != "https":
+        raise ValidationError(f"{purpose} must use https://.")
+    if parsed.username or parsed.password:
+        raise ValidationError(f"{purpose} must not include credentials.")
+    if parsed.port not in (None, 443):
+        raise ValidationError(f"{purpose} must use the default HTTPS port.")
+    host = (parsed.hostname or "").lower().rstrip(".")
+    if not hostname_matches(host, exact_hosts, suffixes):
+        raise ValidationError(f"{purpose} host is not an allowed YouTube or Google domain.")
+    path = unquote(parsed.path or "")
+    if "\\" in path or ".." in path.split("/"):
+        raise ValidationError(f"{purpose} path is invalid.")
+    return raw
+
+
+def validate_caption_url(url: str) -> str:
+    return validate_https_allowlisted_url(
+        url,
+        exact_hosts=CAPTION_EXACT_HOSTS,
+        suffixes=CAPTION_HOST_SUFFIXES,
+        purpose="Caption URL",
+    )
+
+
+def validate_suggest_url(url: str) -> str:
+    return validate_https_allowlisted_url(
+        url,
+        exact_hosts=frozenset({SUGGEST_HOST}),
+        purpose="Suggest URL",
+    )
 
 
 def validate_youtube_target(value: str) -> YoutubeTarget:

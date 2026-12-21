@@ -12,6 +12,8 @@ TubeScout is a Python CLI and MCP server. It reads **public** channel and video 
 - Separates **Shorts** from **long-form** and reports medians for each
 - Ranks **Outlier Scores** (`views / median for that content type`, e.g. `3.4x`)
 - Weekly Markdown reviews in English or Traditional Chinese (`zh-TW`)
+- Video details, batch lookup, canonical URL resolve, transcripts, comments, and YouTube autocomplete
+- Viewer-question extraction from public comments in English and Chinese
 - Optional bring-your-own `YOUTUBE_API_KEY` for faster batch stats; never required
 
 ## Quickstart
@@ -48,11 +50,21 @@ uvx --from git+https://github.com/jerry1022/tubescout.git tubescout snapshot @ha
 # Weekly Markdown review (default English; `--lang zh-TW` for Traditional Chinese)
 uvx --from git+https://github.com/jerry1022/tubescout.git tubescout snapshot @handle
 uvx --from git+https://github.com/jerry1022/tubescout.git tubescout report @handle --lang zh-TW
+
+# Resolve a URL or 11-character ID, then fetch public video details (1–50 targets)
+uvx --from git+https://github.com/jerry1022/tubescout.git tubescout resolve "https://youtu.be/dQw4w9wgGcQ"
+uvx --from git+https://github.com/jerry1022/tubescout.git tubescout video dQw4w9wgGcQ --json
+uvx --from git+https://github.com/jerry1022/tubescout.git tubescout video dQw4w9wgGcQ aqz-KE-bpKQ --markdown
+
+# Public captions, comments plus viewer questions, and YouTube autocomplete
+uvx --from git+https://github.com/jerry1022/tubescout.git tubescout transcript dQw4w9wgGcQ --lang zh-TW --kind any --format timestamps
+uvx --from git+https://github.com/jerry1022/tubescout.git tubescout comments dQw4w9wgGcQ --limit 30 --sort top --questions-only
+uvx --from git+https://github.com/jerry1022/tubescout.git tubescout suggest "AI Shorts" --lang zh-TW --region TW
 ```
 
-Most commands accept `--json` or `--markdown` so humans and scripts can share the same data. `report` defaults to Markdown; pass `--json` for structured output.
+Most commands accept `--json` or `--markdown` so humans and scripts can share the same data. `report` defaults to Markdown; pass `--json` for structured output. `transcript` uses `--format text|timestamps|json`.
 
-Snapshots default to `~/.tubescout/tubescout.db`. Override with `--db` or `TUBESCOUT_DB`.
+Snapshots default to `~/.tubescout/tubescout.db`. Override the local CLI path with `--db` or `TUBESCOUT_DB`. MCP snapshot and weekly-report tools ignore client-supplied filesystem paths and use only `TUBESCOUT_DB` or the default database.
 
 ### Optional YouTube Data API key
 
@@ -74,8 +86,14 @@ The server uses stdio and exposes:
 | `snapshot_channel` | Local SQLite snapshot and growth deltas |
 | `weekly_report` | Weekly review Markdown plus structured data |
 | `channel_outliers` | Outlier Scores for recent videos |
+| `resolve_url` | Canonical URL plus video or channel identifiers |
+| `video_details` | Public stats, tags, categories, and Short flag for one video |
+| `videos_batch` | Public details for 1–50 videos |
+| `video_transcript` | Public captions parsed into text and timestamped segments |
+| `video_comments` | Public comments plus extracted viewer questions |
+| `search_suggest` | YouTube autocomplete keyword suggestions |
 
-Read-only tools are annotated `readOnlyHint` and `idempotentHint`. `snapshot_channel` writes only to the local SQLite file.
+Read-only tools are annotated `readOnlyHint` and `idempotentHint`. `snapshot_channel` writes only to the configured local SQLite file (`TUBESCOUT_DB` or `~/.tubescout/tubescout.db`). MCP tools do not accept a `db_path` argument.
 
 ### Claude Desktop
 
@@ -139,6 +157,9 @@ TubeScout only sees **public** metadata.
 - Public extraction depends on `yt-dlp`. When YouTube changes, upgrade `yt-dlp`.
 - Some networks and datacenter IPs trigger YouTube bot checks. Channel tabs may still list videos while per-video like/comment counts are missing. TubeScout then fills public view counts and dates from the channel RSS feed when available. An optional `YOUTUBE_API_KEY` restores fuller batch stats.
 - Snapshot deltas need at least one saved snapshot; the first snapshot has nothing to compare against.
+- Transcripts depend on public caption tracks. Auto-generated captions can be missing, delayed, or blocked for some videos, languages, or datacenter IPs.
+- Comment extraction depends on public comment availability. Disabled comments, age gates, and datacenter IP checks can return fewer comments or none. Viewer-question extraction is heuristic, not a language model.
+- Autocomplete suggestions come from YouTube's public suggest endpoint and can vary by language, region, and time.
 - TubeScout is not affiliated with YouTube or Google.
 
 ## Development
@@ -152,7 +173,7 @@ uv build
 
 ## Security
 
-See [SECURITY.md](SECURITY.md). TubeScout validates YouTube targets before extraction, uses parameterized SQLite, and never shells out to `yt-dlp`.
+See [SECURITY.md](SECURITY.md). TubeScout validates YouTube targets before extraction, pins caption and suggest fetches to HTTPS YouTube/Google hosts, uses parameterized SQLite, and never shells out to `yt-dlp`.
 
 ## License
 

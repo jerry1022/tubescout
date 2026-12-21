@@ -6,8 +6,18 @@ import json
 from typing import Any
 
 from tubescout.analytics import top_outliers
+from tubescout.captions import format_timestamp
 from tubescout.i18n import translate
-from tubescout.models import ChannelStats, SnapshotResult, VideoMetrics
+from tubescout.models import (
+    ChannelStats,
+    CommentsResult,
+    ResolveResult,
+    SnapshotResult,
+    SuggestResult,
+    TranscriptResult,
+    VideoDetails,
+    VideoMetrics,
+)
 
 
 def dumps(data: Any) -> str:
@@ -265,6 +275,157 @@ def render_weekly_report(
         ]
     )
     return "\n".join(lines)
+
+
+def render_resolve_text(result: ResolveResult) -> str:
+    lines = [
+        f"Kind: {result.kind}",
+        f"Canonical URL: {result.canonical_url}",
+    ]
+    if result.video_id:
+        lines.append(f"Video ID: {result.video_id}")
+    if result.channel_id:
+        lines.append(f"Channel ID: {result.channel_id}")
+    if result.handle:
+        lines.append(f"Handle: {result.handle}")
+    return "\n".join(lines) + "\n"
+
+
+def render_resolve_markdown(result: ResolveResult) -> str:
+    lines = [
+        "# Resolved YouTube target",
+        "",
+        f"- Kind: {result.kind}",
+        f"- Canonical URL: {result.canonical_url}",
+    ]
+    if result.video_id:
+        lines.append(f"- Video ID: `{result.video_id}`")
+    if result.channel_id:
+        lines.append(f"- Channel ID: `{result.channel_id}`")
+    if result.handle:
+        lines.append(f"- Handle: {result.handle}")
+    return "\n".join(lines) + "\n"
+
+
+def render_video_text(videos: list[VideoDetails]) -> str:
+    blocks = []
+    for video in videos:
+        blocks.append(
+            "\n".join(
+                [
+                    f"{video.title} ({video.video_id})",
+                    f"URL: {video.canonical_url}",
+                    f"Type: {'Short' if video.is_short else 'Long-form'}",
+                    f"Channel: {video.channel_title or '—'} ({video.channel_handle or video.channel_id or '—'})",
+                    f"Views: {format_number(video.view_count)} | Likes: {format_number(video.like_count)} | "
+                    f"Comments: {format_number(video.comment_count)}",
+                    f"Duration: {format_duration(video.duration_seconds)} | Uploaded: {video.upload_date or '—'}",
+                    f"Tags: {', '.join(video.tags) if video.tags else '—'}",
+                    f"Categories: {', '.join(video.categories) if video.categories else '—'}",
+                ]
+            )
+        )
+    return "\n\n".join(blocks).rstrip() + "\n"
+
+
+def render_video_markdown(videos: list[VideoDetails]) -> str:
+    lines = ["# Video details", ""]
+    for video in videos:
+        lines.extend(
+            [
+                f"## {video.title}",
+                "",
+                f"- Video ID: `{video.video_id}`",
+                f"- URL: {video.canonical_url}",
+                f"- Short: {'yes' if video.is_short else 'no'}",
+                f"- Channel: {video.channel_title or '—'} ({video.channel_handle or video.channel_id or '—'})",
+                f"- Views: {format_number(video.view_count)}",
+                f"- Likes: {format_number(video.like_count)}",
+                f"- Comments: {format_number(video.comment_count)}",
+                f"- Duration: {format_duration(video.duration_seconds)}",
+                f"- Uploaded: {video.upload_date or '—'}",
+                f"- Tags: {', '.join(video.tags) if video.tags else '—'}",
+                f"- Categories: {', '.join(video.categories) if video.categories else '—'}",
+                "",
+            ]
+        )
+    return "\n".join(lines).rstrip() + "\n"
+
+
+def render_transcript(result: TranscriptResult, output_format: str = "text") -> str:
+    if output_format == "json":
+        return dumps(result.to_dict())
+    if output_format == "timestamps":
+        lines = [
+            f"[{format_timestamp(segment.start_seconds)}] {segment.text}" for segment in result.segments
+        ]
+        return "\n".join(lines).rstrip() + "\n"
+    return (result.text or "").rstrip() + "\n"
+
+
+def render_comments_text(result: CommentsResult, questions_only: bool = False) -> str:
+    lines = [f"Comments for {result.video_id} ({result.sort})", ""]
+    source = result.comments if questions_only else result.comments
+    if not source:
+        lines.append("(none)")
+    for comment in source:
+        handle = comment.author_handle or comment.author or "unknown"
+        lines.append(
+            f"- {handle} | likes {format_number(comment.like_count)} | "
+            f"replies {format_number(comment.reply_count)} | {comment.published_at or '—'}"
+        )
+        lines.append(f"  {comment.text}")
+    if not questions_only:
+        lines.extend(["", "Viewer questions", ""])
+        if not result.viewer_questions:
+            lines.append("(none)")
+        for comment in result.viewer_questions:
+            handle = comment.author_handle or comment.author or "unknown"
+            lines.append(f"- {handle}: {comment.text}")
+    return "\n".join(lines).rstrip() + "\n"
+
+
+def render_comments_markdown(result: CommentsResult, questions_only: bool = False) -> str:
+    lines = [f"# Comments: {result.video_id}", "", f"- Sort: {result.sort}", f"- URL: {result.canonical_url}", ""]
+    source = result.comments
+    if not source:
+        lines.append("_None_")
+    for comment in source:
+        handle = comment.author_handle or comment.author or "unknown"
+        lines.append(
+            f"- **{handle}** · likes {format_number(comment.like_count)} · "
+            f"replies {format_number(comment.reply_count)} · {comment.published_at or '—'}"
+        )
+        lines.append(f"  - {comment.text}")
+    if not questions_only:
+        lines.extend(["", "## Viewer questions", ""])
+        if not result.viewer_questions:
+            lines.append("_None_")
+        for comment in result.viewer_questions:
+            handle = comment.author_handle or comment.author or "unknown"
+            lines.append(f"- **{handle}**: {comment.text}")
+    return "\n".join(lines).rstrip() + "\n"
+
+
+def render_suggest_text(result: SuggestResult) -> str:
+    lines = [f"Suggestions for: {result.query}", ""]
+    if not result.suggestions:
+        lines.append("(none)")
+    lines.extend(f"- {item}" for item in result.suggestions)
+    return "\n".join(lines).rstrip() + "\n"
+
+
+def render_suggest_markdown(result: SuggestResult) -> str:
+    lines = [f"# YouTube suggestions: {result.query}", ""]
+    if result.lang:
+        lines.append(f"- Language: {result.lang}")
+    if result.region:
+        lines.append(f"- Region: {result.region}")
+    lines.append("")
+    if not result.suggestions:
+        lines.append("_None_")
+    lines.extend(f"- {item}" for item in result.suggestions)
+    return "\n".join(lines).rstrip() + "\n"
 
 
 def _stats_line(label: str, stats: Any) -> str:

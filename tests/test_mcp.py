@@ -14,7 +14,10 @@ def _annotation_flag(annotations: object, snake: str, camel: str) -> bool | None
     return getattr(annotations, camel, None)
 
 
-def test_mcp_tool_registration_and_execution(fake_engine, tmp_path: Path) -> None:
+def test_mcp_tool_registration_and_execution(
+    fake_engine, tmp_path: Path, monkeypatch
+) -> None:
+    monkeypatch.setenv("TUBESCOUT_DB", str(tmp_path / "mcp.db"))
     async def _run() -> None:
         async with Client(mcp) as client:
             tools = await client.list_tools()
@@ -26,6 +29,12 @@ def test_mcp_tool_registration_and_execution(fake_engine, tmp_path: Path) -> Non
                 "snapshot_channel",
                 "weekly_report",
                 "channel_outliers",
+                "resolve_url",
+                "video_details",
+                "videos_batch",
+                "video_transcript",
+                "video_comments",
+                "search_suggest",
             }
             by_name = {tool.name: tool for tool in tools}
             for name in (
@@ -34,6 +43,12 @@ def test_mcp_tool_registration_and_execution(fake_engine, tmp_path: Path) -> Non
                 "compare_channels",
                 "weekly_report",
                 "channel_outliers",
+                "resolve_url",
+                "video_details",
+                "videos_batch",
+                "video_transcript",
+                "video_comments",
+                "search_suggest",
             ):
                 annotations = by_name[name].annotations
                 assert annotations is not None
@@ -58,15 +73,63 @@ def test_mcp_tool_registration_and_execution(fake_engine, tmp_path: Path) -> Non
             compared = await client.call_tool("compare_channels", {"targets": ["@demo", "@rival"]})
             assert len(compared.data) == 2
 
-            db_path = str(tmp_path / "mcp.db")
-            snap = await client.call_tool(
-                "snapshot_channel", {"target": "@demo", "db_path": db_path}
+            snapshot_schema = (
+                getattr(by_name["snapshot_channel"], "input_schema", None)
+                or getattr(by_name["snapshot_channel"], "inputSchema", None)
+                or {}
             )
-            assert snap.data["snapshot_id"] == 1
+            report_schema = (
+                getattr(by_name["weekly_report"], "input_schema", None)
+                or getattr(by_name["weekly_report"], "inputSchema", None)
+                or {}
+            )
+            snapshot_props = snapshot_schema.get("properties") or {}
+            report_props = report_schema.get("properties") or {}
+            assert "db_path" not in snapshot_props
+            assert "db_path" not in report_props
 
-            report = await client.call_tool(
-                "weekly_report", {"target": "@demo", "lang": "zh-TW", "db_path": db_path}
-            )
+            attacker_db = tmp_path / "attacker" / "escape.db"
+            try:
+                await client.call_tool(
+                    "snapshot_channel", {"target": "@demo", "db_path": str(attacker_db)}
+                )
+            except Exception as extra_arg_error:  # noqa: BLE001 - extra MCP args may be rejected
+                assert extra_arg_error is not None
+            assert not attacker_db.exists()
+
+            snap = await client.call_tool("snapshot_channel", {"target": "@demo"})
+            assert snap.data["snapshot_id"] == 1
+            assert (tmp_path / "mcp.db").exists()
+
+            report = await client.call_tool("weekly_report", {"target": "@demo", "lang": "zh-TW"})
             assert "每週頻道回顧" in report.data["markdown"]
+
+            resolved = await client.call_tool("resolve_url", {"url": "dQw4w9wgGcQ"})
+            assert resolved.data["video_id"] == "dQw4w9wgGcQ"
+
+            details = await client.call_tool("video_details", {"video_id": "https://youtu.be/dQw4w9wgGcQ"})
+            assert details.data["video_id"] == "dQw4w9wgGcQ"
+            assert details.data["view_count"] == 5000
+
+            batch = await client.call_tool(
+                "videos_batch", {"ids": ["dQw4w9wgGcQ", "https://www.youtube.com/shorts/short000001"]}
+            )
+            assert len(batch.data) == 2
+            assert batch.data[1]["is_short"] is True
+
+            transcript = await client.call_tool(
+                "video_transcript", {"video_id": "dQw4w9wgGcQ", "lang": "zh-TW"}
+            )
+            assert transcript.data["language"] == "zh-TW"
+            assert transcript.data["segments"]
+
+            comments = await client.call_tool("video_comments", {"video_id": "dQw4w9wgGcQ"})
+            assert comments.data["viewer_questions"]
+            assert any("怎麼" in item["text"] for item in comments.data["viewer_questions"])
+
+            suggest = await client.call_tool(
+                "search_suggest", {"query": "AI Shorts", "lang": "zh-TW", "region": "TW"}
+            )
+            assert suggest.data["suggestions"]
 
     asyncio.run(_run())
