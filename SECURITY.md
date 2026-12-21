@@ -4,7 +4,8 @@
 
 | Version | Supported |
 | --- | --- |
-| 0.1.x | Yes |
+| 0.2.x | Yes |
+| 0.1.x | Security fixes only |
 
 ## Reporting a vulnerability
 
@@ -14,13 +15,16 @@ Please open a private GitHub security advisory on [jerry1022/tubescout](https://
 
 TubeScout is a local CLI and stdio MCP server for **public** YouTube metadata.
 
-- Only `@handles`, `UC…` channel IDs, and `https://` YouTube / youtu.be URLs are accepted before any `yt-dlp` call.
+- Only `@handles`, `UC…` channel IDs, 11-character video IDs, and `https://` YouTube / youtu.be URLs are accepted before any `yt-dlp` call.
 - `file://`, non-HTTPS schemes, credentialed URLs, unexpected hosts, and arbitrary extractors are rejected.
+- Caption track URLs from `yt-dlp` are fetched only after HTTPS allowlist checks against YouTube and Google caption hosts. Redirect targets are re-validated.
+- Autocomplete requests are pinned to `https://suggestqueries.google.com/` with URL-encoded query parameters and a short timeout.
 - `yt-dlp` is used through the Python library API (`YoutubeDL`). TubeScout does not shell out to the `yt-dlp` binary.
 - SQLite access uses parameterized queries only. The default database directory and file are created with restrictive POSIX permissions (`0700` / `0600`).
+- MCP `snapshot_channel` and `weekly_report` cannot open arbitrary SQLite paths. They use `TUBESCOUT_DB` or `~/.tubescout/tubescout.db`. The local CLI still accepts `--db`.
 - Optional `YOUTUBE_API_KEY` is read from the environment, used only for `https://www.googleapis.com/youtube/v3/` requests, and is never written to SQLite or command output.
 - The MCP server speaks stdio. It does not open a network listener.
 
 ## Out of scope
 
-Public YouTube pages can change without notice. Failures caused by upstream site changes should be handled by upgrading `yt-dlp`.
+Public YouTube pages can change without notice. Failures caused by upstream site changes should be handled by upgrading `yt-dlp`. Transcripts and comments also depend on public availability and may fail from datacenter IP checks.

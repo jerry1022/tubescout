@@ -18,10 +18,28 @@ from tubescout.service import (
     compare_channels as compare_channels_service,
 )
 from tubescout.service import (
+    resolve_url as resolve_url_service,
+)
+from tubescout.service import (
+    search_suggest as search_suggest_service,
+)
+from tubescout.service import (
     search_videos as search_videos_service,
 )
 from tubescout.service import (
     snapshot_channel as snapshot_channel_service,
+)
+from tubescout.service import (
+    video_comments as video_comments_service,
+)
+from tubescout.service import (
+    video_details as video_details_service,
+)
+from tubescout.service import (
+    video_transcript as video_transcript_service,
+)
+from tubescout.service import (
+    videos_batch as videos_batch_service,
 )
 from tubescout.service import (
     weekly_report as weekly_report_service,
@@ -78,9 +96,9 @@ def compare_channels(targets: list[str], limit: int = 12) -> list[dict[str, Any]
 
 
 @mcp.tool(annotations=SNAPSHOT_WRITE)
-def snapshot_channel(target: str, limit: int = 12, db_path: str | None = None) -> dict[str, Any]:
-    """Save public channel metrics to local SQLite and return growth versus the previous snapshot."""
-    return snapshot_channel_service(target, limit=limit, db_path=db_path).to_dict()
+def snapshot_channel(target: str, limit: int = 12) -> dict[str, Any]:
+    """Save public channel metrics to the configured local SQLite database."""
+    return snapshot_channel_service(target, limit=limit, db_path=None).to_dict()
 
 
 @mcp.tool(annotations=READ_ONLY)
@@ -88,10 +106,9 @@ def weekly_report(
     target: str,
     lang: str = "en",
     limit: int = 12,
-    db_path: str | None = None,
 ) -> dict[str, Any]:
     """Generate a weekly channel review with Shorts vs long-form stats, deltas, and outliers."""
-    payload = weekly_report_service(target, lang=lang, limit=limit, db_path=db_path)
+    payload = weekly_report_service(target, lang=lang, limit=limit, db_path=None)
     markdown = render_weekly_report(
         payload["channel"], lang=payload["lang"], snapshot=payload["snapshot"]
     )
@@ -108,6 +125,60 @@ def weekly_report(
 def channel_outliers(target: str, limit: int = 12, top: int = 10) -> dict[str, Any]:
     """Calculate Outlier Scores (views / content-type median) to surface breakout videos."""
     return channel_outliers_service(target, limit=limit, top=top)
+
+
+@mcp.tool(annotations=READ_ONLY)
+def resolve_url(url: str) -> dict[str, Any]:
+    """Resolve a YouTube URL, video ID, handle, or channel ID to canonical identifiers."""
+    return resolve_url_service(url).to_dict()
+
+
+@mcp.tool(annotations=READ_ONLY)
+def video_details(video_id: str) -> dict[str, Any]:
+    """Fetch public details for one YouTube video, including stats, tags, and Short flag."""
+    return video_details_service(video_id).to_dict()
+
+
+@mcp.tool(annotations=READ_ONLY)
+def videos_batch(ids: list[str]) -> list[dict[str, Any]]:
+    """Fetch public details for 1 to 50 YouTube videos."""
+    return [item.to_dict() for item in videos_batch_service(ids)]
+
+
+@mcp.tool(annotations=READ_ONLY)
+def video_transcript(
+    video_id: str,
+    lang: str | None = None,
+    kind: str = "any",
+) -> dict[str, Any]:
+    """Fetch a public YouTube transcript from caption tracks."""
+    return video_transcript_service(video_id, lang=lang, kind=kind).to_dict()
+
+
+@mcp.tool(annotations=READ_ONLY)
+def video_comments(
+    video_id: str,
+    limit: int = 30,
+    sort: str = "top",
+    questions_only: bool = False,
+) -> dict[str, Any]:
+    """Fetch public comments and extract viewer questions for topic mining."""
+    return video_comments_service(
+        video_id,
+        limit=limit,
+        sort=sort,
+        questions_only=questions_only,
+    ).to_dict()
+
+
+@mcp.tool(annotations=READ_ONLY)
+def search_suggest(
+    query: str,
+    lang: str | None = None,
+    region: str | None = None,
+) -> dict[str, Any]:
+    """Fetch public YouTube search autocomplete keyword suggestions."""
+    return search_suggest_service(query, lang=lang, region=region).to_dict()
 
 
 def run_stdio() -> None:

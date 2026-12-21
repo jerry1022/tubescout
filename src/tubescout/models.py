@@ -10,6 +10,9 @@ OutputMode = Literal["text", "json", "markdown"]
 ReportLang = Literal["en", "zh-TW"]
 SearchFilter = Literal["all", "shorts", "long"]
 SearchSort = Literal["views", "date", "likes", "outlier"]
+CaptionKind = Literal["manual", "auto", "any"]
+TranscriptFormat = Literal["text", "timestamps", "json"]
+CommentSort = Literal["top", "new"]
 
 
 @dataclass
@@ -105,3 +108,120 @@ class SnapshotResult:
             "channel": self.channel.to_dict(),
             "video_deltas": [delta.to_dict() for delta in self.video_deltas],
         }
+
+
+@dataclass
+class VideoDetails:
+    video_id: str
+    title: str
+    url: str
+    canonical_url: str
+    content_type: ContentType
+    is_short: bool
+    view_count: int | None = None
+    like_count: int | None = None
+    comment_count: int | None = None
+    duration_seconds: int | None = None
+    upload_date: str | None = None
+    channel_id: str | None = None
+    channel_title: str | None = None
+    channel_handle: str | None = None
+    channel_url: str | None = None
+    description: str | None = None
+    tags: list[str] = field(default_factory=list)
+    categories: list[str] = field(default_factory=list)
+
+    def to_dict(self) -> dict[str, Any]:
+        return asdict(self)
+
+
+@dataclass
+class TranscriptSegment:
+    start_seconds: float
+    end_seconds: float | None
+    text: str
+
+    def to_dict(self) -> dict[str, Any]:
+        return asdict(self)
+
+
+@dataclass
+class TranscriptResult:
+    video_id: str
+    canonical_url: str
+    language: str
+    kind: str
+    source_format: str
+    text: str
+    segments: list[TranscriptSegment] = field(default_factory=list)
+    available_languages: list[str] = field(default_factory=list)
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "video_id": self.video_id,
+            "canonical_url": self.canonical_url,
+            "language": self.language,
+            "kind": self.kind,
+            "source_format": self.source_format,
+            "text": self.text,
+            "segments": [segment.to_dict() for segment in self.segments],
+            "available_languages": list(self.available_languages),
+        }
+
+
+@dataclass
+class VideoComment:
+    comment_id: str | None
+    author: str | None
+    author_handle: str | None
+    text: str
+    like_count: int | None = None
+    reply_count: int | None = None
+    timestamp: int | None = None
+    published_at: str | None = None
+    is_question: bool = False
+
+    def to_dict(self) -> dict[str, Any]:
+        return asdict(self)
+
+
+@dataclass
+class CommentsResult:
+    video_id: str
+    canonical_url: str
+    sort: str
+    comments: list[VideoComment] = field(default_factory=list)
+    viewer_questions: list[VideoComment] = field(default_factory=list)
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "video_id": self.video_id,
+            "canonical_url": self.canonical_url,
+            "sort": self.sort,
+            "comments": [comment.to_dict() for comment in self.comments],
+            "viewer_questions": [comment.to_dict() for comment in self.viewer_questions],
+        }
+
+
+@dataclass
+class SuggestResult:
+    query: str
+    lang: str | None
+    region: str | None
+    suggestions: list[str] = field(default_factory=list)
+
+    def to_dict(self) -> dict[str, Any]:
+        return asdict(self)
+
+
+@dataclass
+class ResolveResult:
+    kind: str
+    raw: str
+    canonical_url: str
+    video_id: str | None = None
+    channel_id: str | None = None
+    handle: str | None = None
+
+    def to_dict(self) -> dict[str, Any]:
+        return asdict(self)

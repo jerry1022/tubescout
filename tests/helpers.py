@@ -5,7 +5,19 @@ from __future__ import annotations
 from typing import Any
 
 from tubescout.analytics import enrich_channel_stats
-from tubescout.models import ChannelStats, VideoMetrics
+from tubescout.models import (
+    ChannelStats,
+    CommentsResult,
+    ResolveResult,
+    SuggestResult,
+    TranscriptResult,
+    TranscriptSegment,
+    VideoComment,
+    VideoDetails,
+    VideoMetrics,
+)
+from tubescout.questions import is_viewer_question
+from tubescout.validate import validate_resolve_target, validate_suggest_query, validate_video_target
 
 
 def make_video(
@@ -108,6 +120,150 @@ class FakeEngine:
             videos = [video for video in videos if video.content_type == "long"]
         _ = (lang, region)
         return videos[:limit]
+
+    def resolve_target(self, target: str) -> ResolveResult:
+        parsed = validate_resolve_target(target)
+        return ResolveResult(
+            kind=parsed.kind,
+            raw=parsed.raw,
+            canonical_url=parsed.canonical_url,
+            video_id=parsed.video_id,
+            channel_id=parsed.channel_id,
+            handle=parsed.handle,
+        )
+
+    def fetch_video(self, target: str) -> VideoDetails:
+        parsed = validate_video_target(target)
+        video_id = parsed.video_id or "dQw4w9wgGcQ"
+        is_short = video_id.startswith("short") or "/shorts/" in parsed.canonical_url
+        canonical = (
+            f"https://www.youtube.com/shorts/{video_id}"
+            if is_short
+            else f"https://www.youtube.com/watch?v={video_id}"
+        )
+        return VideoDetails(
+            video_id=video_id,
+            title="Breakout Short" if is_short else "Deep Dive",
+            url=canonical,
+            canonical_url=canonical,
+            content_type="short" if is_short else "long",
+            is_short=is_short,
+            view_count=3400 if is_short else 5000,
+            like_count=200 if is_short else 300,
+            comment_count=20 if is_short else 40,
+            duration_seconds=28 if is_short else 720,
+            upload_date="2026-12-14",
+            channel_id="UCabcdefghijklmnopqrstuv",
+            channel_title="Demo Channel",
+            channel_handle="@demo",
+            channel_url="https://www.youtube.com/@demo",
+            description="Public demo video",
+            tags=["analytics", "shorts"] if is_short else ["tutorial"],
+            categories=["Education"],
+        )
+
+    def fetch_videos(self, targets: list[str]) -> list[VideoDetails]:
+        if not 1 <= len(targets) <= 50:
+            from tubescout.validate import ValidationError
+
+            raise ValidationError("Provide 1 to 50 video IDs or URLs.")
+        return [self.fetch_video(target) for target in targets]
+
+    def fetch_transcript(
+        self,
+        target: str,
+        *,
+        lang: str | None = None,
+        kind: str = "any",
+    ) -> TranscriptResult:
+        parsed = validate_video_target(target)
+        video_id = parsed.video_id or "dQw4w9wgGcQ"
+        language = lang or "en"
+        _ = kind
+        segments = [
+            TranscriptSegment(0.0, 1.5, "Welcome back"),
+            TranscriptSegment(1.5, 3.0, "Today we mine viewer questions"),
+        ]
+        return TranscriptResult(
+            video_id=video_id,
+            canonical_url=f"https://www.youtube.com/watch?v={video_id}",
+            language=language,
+            kind="manual",
+            source_format="vtt",
+            text="Welcome back\nToday we mine viewer questions",
+            segments=segments,
+            available_languages=["en", "zh-TW"],
+        )
+
+    def fetch_comments(
+        self,
+        target: str,
+        *,
+        limit: int = 30,
+        sort: str = "top",
+        questions_only: bool = False,
+    ) -> CommentsResult:
+        parsed = validate_video_target(target)
+        video_id = parsed.video_id or "dQw4w9wgGcQ"
+        comments = [
+            VideoComment(
+                comment_id="c1",
+                author="Ada",
+                author_handle="@ada",
+                text="How to pick the next Short topic?",
+                like_count=12,
+                reply_count=2,
+                timestamp=1_767_000_000,
+                published_at="2026-12-20T00:00:00+00:00",
+            ),
+            VideoComment(
+                comment_id="c2",
+                author="Bo",
+                author_handle="@bo",
+                text="Great breakdown, thanks!",
+                like_count=4,
+                reply_count=0,
+                timestamp=1_767_000_100,
+                published_at="2026-12-20T01:00:00+00:00",
+            ),
+            VideoComment(
+                comment_id="c3",
+                author="Chen",
+                author_handle="@chen",
+                text="請問這個怎麼做？",
+                like_count=8,
+                reply_count=1,
+                timestamp=1_767_000_200,
+                published_at="2026-12-20T02:00:00+00:00",
+            ),
+        ]
+        for comment in comments:
+            comment.is_question = is_viewer_question(comment.text)
+        questions = [comment for comment in comments if comment.is_question]
+        visible = questions if questions_only else comments
+        _ = (limit, sort)
+        return CommentsResult(
+            video_id=video_id,
+            canonical_url=f"https://www.youtube.com/watch?v={video_id}",
+            sort=sort,
+            comments=visible[:limit],
+            viewer_questions=questions,
+        )
+
+    def search_suggest(
+        self,
+        query: str,
+        *,
+        lang: str | None = None,
+        region: str | None = None,
+    ) -> SuggestResult:
+        cleaned = validate_suggest_query(query)
+        return SuggestResult(
+            query=cleaned,
+            lang=lang,
+            region=region,
+            suggestions=[f"{cleaned} tutorial", f"{cleaned} shorts", f"{cleaned} 教學"],
+        )
 
 
 class FakeYDL:

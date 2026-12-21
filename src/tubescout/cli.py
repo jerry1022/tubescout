@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 import typer
 
 from tubescout import __version__
@@ -11,12 +13,21 @@ from tubescout.formatters import (
     dumps,
     render_channel_markdown,
     render_channel_text,
+    render_comments_markdown,
+    render_comments_text,
     render_compare_markdown,
     render_compare_text,
+    render_resolve_markdown,
+    render_resolve_text,
     render_search_markdown,
     render_search_text,
     render_snapshot_markdown,
     render_snapshot_text,
+    render_suggest_markdown,
+    render_suggest_text,
+    render_transcript,
+    render_video_markdown,
+    render_video_text,
     render_weekly_report,
 )
 from tubescout.i18n import normalize_lang
@@ -24,8 +35,14 @@ from tubescout.service import (
     channel_outliers,
     channel_stats,
     compare_channels,
+    resolve_url,
+    search_suggest,
     search_videos,
     snapshot_channel,
+    video_comments,
+    video_details,
+    video_transcript,
+    videos_batch,
     weekly_report,
 )
 from tubescout.validate import ValidationError
@@ -233,6 +250,111 @@ def report(
                 render_weekly_report(channel_data, lang=report_lang, snapshot=snapshot_data),
                 nl=False,
             )
+    except (ValidationError, EngineError, ValueError) as exc:
+        _fail(exc)
+
+
+@app.command()
+def resolve(
+    target: str = typer.Argument(..., help="YouTube URL, video ID, handle, or channel ID."),
+    json_output: bool = typer.Option(False, "--json"),
+    markdown: bool = typer.Option(False, "--markdown"),
+) -> None:
+    """Resolve a YouTube URL or ID to canonical identifiers."""
+    try:
+        mode = _output_mode(json_output, markdown)
+        result = resolve_url(target)
+        if mode == "json":
+            typer.echo(dumps(result.to_dict()))
+        elif mode == "markdown":
+            typer.echo(render_resolve_markdown(result), nl=False)
+        else:
+            typer.echo(render_resolve_text(result), nl=False)
+    except (ValidationError, EngineError, ValueError) as exc:
+        _fail(exc)
+
+
+@app.command()
+def video(
+    targets: list[str] = typer.Argument(..., help="One to 50 video IDs or YouTube URLs."),
+    json_output: bool = typer.Option(False, "--json"),
+    markdown: bool = typer.Option(False, "--markdown"),
+) -> None:
+    """Fetch public details for one or more YouTube videos."""
+    try:
+        mode = _output_mode(json_output, markdown)
+        if not 1 <= len(targets) <= 50:
+            raise ValidationError("Provide 1 to 50 video IDs or URLs.")
+        details = [video_details(targets[0])] if len(targets) == 1 else videos_batch(targets)
+        payload: Any = details[0].to_dict() if len(details) == 1 else [item.to_dict() for item in details]
+        if mode == "json":
+            typer.echo(dumps(payload))
+        elif mode == "markdown":
+            typer.echo(render_video_markdown(details), nl=False)
+        else:
+            typer.echo(render_video_text(details), nl=False)
+    except (ValidationError, EngineError, ValueError) as exc:
+        _fail(exc)
+
+
+@app.command()
+def transcript(
+    target: str = typer.Argument(..., help="Video ID or YouTube URL."),
+    lang: str | None = typer.Option(None, "--lang", help="Caption language, e.g. zh-TW or en."),
+    kind: str = typer.Option("any", "--kind", help="manual, auto, or any."),
+    output_format: str = typer.Option("text", "--format", help="text, timestamps, or json."),
+) -> None:
+    """Fetch public captions and print a transcript."""
+    try:
+        if output_format not in {"text", "timestamps", "json"}:
+            raise ValidationError("format must be text, timestamps, or json.")
+        result = video_transcript(target, lang=lang, kind=kind)
+        typer.echo(render_transcript(result, output_format), nl=False)
+    except (ValidationError, EngineError, ValueError) as exc:
+        _fail(exc)
+
+
+@app.command()
+def comments(
+    target: str = typer.Argument(..., help="Video ID or YouTube URL."),
+    limit: int = typer.Option(30, "--limit", min=1, max=100),
+    sort: str = typer.Option("top", "--sort", help="top or new."),
+    questions_only: bool = typer.Option(False, "--questions-only", help="Keep extracted viewer questions only."),
+    json_output: bool = typer.Option(False, "--json"),
+    markdown: bool = typer.Option(False, "--markdown"),
+) -> None:
+    """Fetch public comments and extract viewer questions."""
+    try:
+        mode = _output_mode(json_output, markdown)
+        result = video_comments(target, limit=limit, sort=sort, questions_only=questions_only)
+        if mode == "json":
+            typer.echo(dumps(result.to_dict()))
+        elif mode == "markdown":
+            typer.echo(render_comments_markdown(result, questions_only=questions_only), nl=False)
+        else:
+            typer.echo(render_comments_text(result, questions_only=questions_only), nl=False)
+    except (ValidationError, EngineError, ValueError) as exc:
+        _fail(exc)
+
+
+@app.command()
+def suggest(
+    query: str = typer.Argument(..., help="Keyword query for YouTube autocomplete."),
+    lang: str | None = typer.Option(None, "--lang", help="Suggestion language, e.g. zh-TW."),
+    region: str | None = typer.Option(None, "--region", help="Region code, e.g. TW."),
+    json_output: bool = typer.Option(False, "--json"),
+    markdown: bool = typer.Option(False, "--markdown"),
+) -> None:
+    """Fetch public YouTube search autocomplete suggestions."""
+    try:
+        mode = _output_mode(json_output, markdown)
+        result = search_suggest(query, lang=lang, region=region)
+        if mode == "json":
+            typer.echo(dumps(result.to_dict()))
+        elif mode == "markdown":
+            typer.echo(render_suggest_markdown(result), nl=False)
+        else:
+            typer.echo(render_suggest_text(result), nl=False)
     except (ValidationError, EngineError, ValueError) as exc:
         _fail(exc)
 

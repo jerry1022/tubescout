@@ -12,7 +12,20 @@ runner = CliRunner()
 def test_cli_help() -> None:
     result = runner.invoke(app, ["--help"])
     assert result.exit_code == 0
-    for command in ("channel", "outlier", "search", "compare", "snapshot", "report", "mcp"):
+    for command in (
+        "channel",
+        "outlier",
+        "search",
+        "compare",
+        "snapshot",
+        "report",
+        "mcp",
+        "resolve",
+        "video",
+        "transcript",
+        "comments",
+        "suggest",
+    ):
         assert command in result.stdout
 
 

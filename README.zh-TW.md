@@ -12,6 +12,8 @@ English documentation: [README.md](README.md).
 - 自動分開 **Shorts 短影音** 與 **長影片**，並分別計算中位數
 - 以 **爆發分數**（該類型觀看次數 ÷ 中位數，例如 `3.4x`）找出爆紅標題
 - 可產出英文或繁體中文（台灣用語）的每週 Markdown 回顧
+- 可查影片詳情、批次查詢、正規網址解析、字幕、留言，以及 YouTube 自動完成關鍵字
+- 能從公開留言抽出英文與中文的觀眾提問，方便找下一支影片題目
 - 可選擇自備 `YOUTUBE_API_KEY` 加快批次數據查詢；沒有金鑰也能完整使用
 
 ## 快速開始
@@ -48,11 +50,21 @@ uvx --from git+https://github.com/jerry1022/tubescout.git tubescout snapshot @ha
 # 每週回顧（預設英文；加上 --lang zh-TW 使用繁體中文）
 uvx --from git+https://github.com/jerry1022/tubescout.git tubescout snapshot @handle
 uvx --from git+https://github.com/jerry1022/tubescout.git tubescout report @handle --lang zh-TW
+
+# 解析網址或 11 碼影片 ID，再查公開影片詳情（一次 1 到 50 支）
+uvx --from git+https://github.com/jerry1022/tubescout.git tubescout resolve "https://youtu.be/dQw4w9wgGcQ"
+uvx --from git+https://github.com/jerry1022/tubescout.git tubescout video dQw4w9wgGcQ --json
+uvx --from git+https://github.com/jerry1022/tubescout.git tubescout video dQw4w9wgGcQ aqz-KE-bpKQ --markdown
+
+# 公開字幕、留言與觀眾提問、YouTube 自動完成
+uvx --from git+https://github.com/jerry1022/tubescout.git tubescout transcript dQw4w9wgGcQ --lang zh-TW --kind any --format timestamps
+uvx --from git+https://github.com/jerry1022/tubescout.git tubescout comments dQw4w9wgGcQ --limit 30 --sort top --questions-only
+uvx --from git+https://github.com/jerry1022/tubescout.git tubescout suggest "AI Shorts" --lang zh-TW --region TW
 ```
 
-多數指令支援 `--json` 或 `--markdown`，方便人工閱讀與程式串接。`report` 預設輸出 Markdown；若要結構化資料請加 `--json`。
+多數指令支援 `--json` 或 `--markdown`，方便人工閱讀與程式串接。`report` 預設輸出 Markdown；若要結構化資料請加 `--json`。`transcript` 使用 `--format text|timestamps|json`。
 
-快照預設寫入 `~/.tubescout/tubescout.db`，可用 `--db` 或環境變數 `TUBESCOUT_DB` 覆寫。
+快照預設寫入 `~/.tubescout/tubescout.db`。本機 CLI 可用 `--db` 或環境變數 `TUBESCOUT_DB` 覆寫。MCP 的快照與每週回顧工具不接受用戶端傳入的資料庫路徑，只使用 `TUBESCOUT_DB` 或預設資料庫。
 
 ### 可選的 YouTube Data API 金鑰
 
@@ -74,8 +86,14 @@ uvx --from git+https://github.com/jerry1022/tubescout.git tubescout mcp
 | `snapshot_channel` | 本機 SQLite 快照與成長差值 |
 | `weekly_report` | 每週回顧 Markdown 與結構化資料 |
 | `channel_outliers` | 近期影片的爆發分數 |
+| `resolve_url` | 正規網址，以及影片或頻道識別碼 |
+| `video_details` | 單支影片的公開數據、標籤、分類與 Short 標記 |
+| `videos_batch` | 一次查 1 到 50 支影片的公開詳情 |
+| `video_transcript` | 公開字幕，轉成純文字與時間軸片段 |
+| `video_comments` | 公開留言，並抽出觀眾提問 |
+| `search_suggest` | YouTube 搜尋自動完成關鍵字 |
 
-唯讀工具會標註 `readOnlyHint` 與 `idempotentHint`。`snapshot_channel` 只會寫入本機 SQLite。
+唯讀工具會標註 `readOnlyHint` 與 `idempotentHint`。`snapshot_channel` 只會寫入設定好的本機 SQLite（`TUBESCOUT_DB` 或 `~/.tubescout/tubescout.db`）。MCP 工具不接受 `db_path` 參數。
 
 ### Claude Desktop
 
@@ -139,6 +157,9 @@ TubeScout 只能看到**公開**中繼資料。
 - 公開擷取依賴 `yt-dlp`。YouTube 改版時請升級 `yt-dlp`。
 - 部分網路或資料中心 IP 會觸發 YouTube 的機器人驗證。頻道分頁仍可能列出影片，但單支影片的按讚／留言數可能缺漏。此時 TubeScout 會盡量用公開頻道 RSS 補上觀看次數與日期。若要較完整的批次數據，可選擇設定 `YOUTUBE_API_KEY`。
 - 成長差值至少需要一筆已存快照；第一次快照沒有可比較的基準。
+- 逐字稿依賴公開字幕軌。自動字幕可能缺漏、延遲，或在部分影片、語言、資料中心 IP 上被擋。
+- 留言擷取依賴公開留言是否開放。關閉留言、年齡限制或資料中心 IP 驗證時，可能只拿到較少留言，甚至沒有。觀眾提問是用規則抽取，不是語言模型。
+- 自動完成建議來自 YouTube 公開 suggest 端點，會隨語言、地區與時間變動。
 - TubeScout 與 YouTube、Google 沒有隸屬關係。
 
 ## 開發
@@ -152,7 +173,7 @@ uv build
 
 ## 安全性
 
-請見 [SECURITY.md](SECURITY.md)。TubeScout 會在擷取前驗證 YouTube 目標、只使用參數化 SQLite，且不會以 shell 呼叫 `yt-dlp`。
+請見 [SECURITY.md](SECURITY.md)。TubeScout 會在擷取前驗證 YouTube 目標、把字幕與 suggest 請求限制在 HTTPS 的 YouTube／Google 主機、只使用參數化 SQLite，且不會以 shell 呼叫 `yt-dlp`。
 
 ## 授權
 
