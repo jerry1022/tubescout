@@ -1,0 +1,409 @@
+"""CLI and report formatters for text, JSON, and Markdown."""
+
+from __future__ import annotations
+
+import json
+from typing import Any
+
+from tubescout.analytics import top_outliers
+from tubescout.i18n import translate
+from tubescout.models import ChannelStats, SnapshotResult, VideoMetrics
+
+
+def dumps(data: Any) -> str:
+    return json.dumps(data, ensure_ascii=False, indent=2)
+
+
+def format_number(value: int | float | None) -> str:
+    if value is None:
+        return "—"
+    if isinstance(value, float) and not value.is_integer():
+        return f"{value:,.2f}"
+    return f"{int(value):,}"
+
+
+def format_outlier(value: float | None) -> str:
+    if value is None:
+        return "—"
+    return f"{value:.1f}x"
+
+
+def format_duration(seconds: int | None) -> str:
+    if seconds is None:
+        return "—"
+    minutes, secs = divmod(int(seconds), 60)
+    hours, minutes = divmod(minutes, 60)
+    if hours:
+        return f"{hours:d}:{minutes:02d}:{secs:02d}"
+    return f"{minutes:d}:{secs:02d}"
+
+
+def channel_payload(channel: ChannelStats, include_outliers: bool = True) -> dict[str, Any]:
+    payload = channel.to_dict()
+    if include_outliers:
+        payload["top_outliers"] = [video.to_dict() for video in top_outliers(channel)]
+    return payload
+
+
+def render_channel_text(channel: ChannelStats, include_outliers: bool = False) -> str:
+    lines = [
+        f"{channel.title} ({channel.handle or channel.channel_id or 'unknown'})",
+        f"URL: {channel.url}",
+        f"Subscribers: {format_number(channel.subscriber_count)}",
+        "",
+        _stats_line("Shorts", channel.shorts_stats),
+        _stats_line("Long-form", channel.long_form_stats),
+        "",
+        "Shorts",
+        _video_table(channel.shorts),
+        "",
+        "Long-form",
+        _video_table(channel.long_form),
+    ]
+    if include_outliers:
+        lines.extend(["", "Top outliers", _video_table(top_outliers(channel), show_type=True)])
+    return "\n".join(lines).rstrip() + "\n"
+
+
+def render_channel_markdown(channel: ChannelStats, lang: str = "en", include_outliers: bool = True) -> str:
+    t = lambda key: translate(lang, key)  # noqa: E731
+    lines = [
+        f"# {t('channel_title')}: {channel.title}",
+        "",
+        f"- {t('handle')}: {channel.handle or '—'}",
+        f"- {t('url')}: {channel.url}",
+        f"- {t('subscribers')}: {format_number(channel.subscriber_count)}",
+        "",
+        f"## {t('shorts')}",
+        _stats_markdown(channel.shorts_stats, lang),
+        "",
+        _video_markdown_table(channel.shorts, lang),
+        "",
+        f"## {t('long_form')}",
+        _stats_markdown(channel.long_form_stats, lang),
+        "",
+        _video_markdown_table(channel.long_form, lang),
+    ]
+    if include_outliers:
+        lines.extend(
+            [
+                "",
+                f"## {t('top_outliers')}",
+                "",
+                _video_markdown_table(top_outliers(channel), lang, show_type=True),
+            ]
+        )
+    return "\n".join(lines).rstrip() + "\n"
+
+
+def render_search_text(videos: list[VideoMetrics], query: str) -> str:
+    lines = [f"Search: {query}", "", _video_table(videos, show_type=True)]
+    return "\n".join(lines).rstrip() + "\n"
+
+
+def render_search_markdown(videos: list[VideoMetrics], query: str, lang: str = "en") -> str:
+    t = lambda key: translate(lang, key)  # noqa: E731
+    return (
+        f"# {t('search_title')}: {query}\n\n"
+        + _video_markdown_table(videos, lang, show_type=True)
+        + "\n"
+    )
+
+
+def render_compare_text(channels: list[ChannelStats]) -> str:
+    header = ["Metric", *[channel.handle or channel.title for channel in channels]]
+    rows = [
+        ["Subscribers", *[format_number(channel.subscriber_count) for channel in channels]],
+        ["Shorts median views", *[format_number(channel.shorts_stats.median_views) for channel in channels]],
+        [
+            "Long-form median views",
+            *[format_number(channel.long_form_stats.median_views) for channel in channels],
+        ],
+        [
+            "Shorts cadence / week",
+            *[format_number(channel.shorts_stats.cadence_per_week) for channel in channels],
+        ],
+        [
+            "Long-form cadence / week",
+            *[format_number(channel.long_form_stats.cadence_per_week) for channel in channels],
+        ],
+        [
+            "Top outlier",
+            *[
+                _top_outlier_label(channel)
+                for channel in channels
+            ],
+        ],
+    ]
+    return _plain_table(header, rows) + "\n"
+
+
+def render_compare_markdown(channels: list[ChannelStats], lang: str = "en") -> str:
+    t = lambda key: translate(lang, key)  # noqa: E731
+    header = [t("channel_summary"), *[channel.handle or channel.title for channel in channels]]
+    rows = [
+        [t("subscribers"), *[format_number(channel.subscriber_count) for channel in channels]],
+        [
+            f"{t('shorts')} {t('median_views')}",
+            *[format_number(channel.shorts_stats.median_views) for channel in channels],
+        ],
+        [
+            f"{t('long_form')} {t('median_views')}",
+            *[format_number(channel.long_form_stats.median_views) for channel in channels],
+        ],
+        [
+            f"{t('shorts')} {t('cadence')}",
+            *[format_number(channel.shorts_stats.cadence_per_week) for channel in channels],
+        ],
+        [
+            f"{t('long_form')} {t('cadence')}",
+            *[format_number(channel.long_form_stats.cadence_per_week) for channel in channels],
+        ],
+        [t("top_outliers"), *[_top_outlier_label(channel) for channel in channels]],
+    ]
+    lines = [f"# {t('compare_title')}", "", _markdown_table(header, rows), ""]
+    for channel in channels:
+        lines.extend(
+            [
+                f"## {channel.title}",
+                "",
+                _video_markdown_table(top_outliers(channel, limit=3), lang, show_type=True),
+                "",
+            ]
+        )
+    return "\n".join(lines).rstrip() + "\n"
+
+
+def render_snapshot_text(result: SnapshotResult) -> str:
+    lines = [
+        f"Saved snapshot #{result.snapshot_id} at {result.captured_at}",
+        f"Channel: {result.channel.title}",
+    ]
+    if result.previous_captured_at:
+        lines.append(f"Previous snapshot: {result.previous_captured_at}")
+        lines.append(f"Subscriber delta: {format_number(result.subscriber_delta)}")
+        lines.append("")
+        lines.append(_delta_table(result))
+    else:
+        lines.append("No previous snapshot to compare.")
+    return "\n".join(lines).rstrip() + "\n"
+
+
+def render_snapshot_markdown(result: SnapshotResult, lang: str = "en") -> str:
+    t = lambda key: translate(lang, key)  # noqa: E731
+    lines = [
+        f"# {t('snapshot_title')}",
+        "",
+        f"- ID: {result.snapshot_id}",
+        f"- {result.captured_at}",
+        f"- {result.channel.title}",
+        "",
+    ]
+    if result.previous_captured_at:
+        lines.extend(
+            [
+                f"## {t('delta')}",
+                "",
+                f"- {t('previous_snapshot')}: {result.previous_captured_at}",
+                f"- {t('subscriber_delta')}: {format_number(result.subscriber_delta)}",
+                "",
+                _delta_markdown(result, lang),
+            ]
+        )
+    else:
+        lines.append(t("no_previous"))
+    return "\n".join(lines).rstrip() + "\n"
+
+
+def render_weekly_report(
+    channel: ChannelStats,
+    *,
+    lang: str = "en",
+    snapshot: SnapshotResult | None = None,
+) -> str:
+    t = lambda key: translate(lang, key)  # noqa: E731
+    lines = [
+        f"# {t('weekly_report')}: {channel.title}",
+        "",
+        f"## {t('channel_summary')}",
+        "",
+        f"- {t('handle')}: {channel.handle or '—'}",
+        f"- {t('url')}: {channel.url}",
+        f"- {t('subscribers')}: {format_number(channel.subscriber_count)}",
+        "",
+        f"## {t('shorts')}",
+        "",
+        _stats_markdown(channel.shorts_stats, lang),
+        "",
+        f"## {t('long_form')}",
+        "",
+        _stats_markdown(channel.long_form_stats, lang),
+        "",
+        f"## {t('delta')}",
+        "",
+    ]
+    if snapshot and snapshot.previous_captured_at:
+        lines.extend(
+            [
+                f"- {t('previous_snapshot')}: {snapshot.previous_captured_at}",
+                f"- {t('subscriber_delta')}: {format_number(snapshot.subscriber_delta)}",
+                "",
+                _delta_markdown(snapshot, lang),
+                "",
+            ]
+        )
+    else:
+        lines.extend([t("no_previous"), ""])
+    lines.extend(
+        [
+            f"## {t('top_outliers')}",
+            "",
+            _video_markdown_table(top_outliers(channel), lang, show_type=True),
+            "",
+            t("limitations"),
+            "",
+        ]
+    )
+    return "\n".join(lines)
+
+
+def _stats_line(label: str, stats: Any) -> str:
+    return (
+        f"{label}: {stats.count} videos | median views {format_number(stats.median_views)} | "
+        f"median likes {format_number(stats.median_likes)} | "
+        f"cadence {format_number(stats.cadence_per_week)}/week"
+    )
+
+
+def _stats_markdown(stats: Any, lang: str) -> str:
+    t = lambda key: translate(lang, key)  # noqa: E731
+    return "\n".join(
+        [
+            f"- {t('videos')}: {stats.count}",
+            f"- {t('median_views')}: {format_number(stats.median_views)}",
+            f"- {t('median_likes')}: {format_number(stats.median_likes)}",
+            f"- {t('median_comments')}: {format_number(stats.median_comments)}",
+            f"- {t('median_duration')}: {format_number(stats.median_duration_seconds)}",
+            f"- {t('cadence')}: {format_number(stats.cadence_per_week)}",
+        ]
+    )
+
+
+def _video_table(videos: list[VideoMetrics], show_type: bool = False) -> str:
+    header = ["Title", "Views", "Likes", "Comments", "Duration", "Uploaded", "Outlier", "URL"]
+    if show_type:
+        header.insert(1, "Type")
+    rows = []
+    for video in videos:
+        row = [
+            video.title,
+            format_number(video.view_count),
+            format_number(video.like_count),
+            format_number(video.comment_count),
+            format_duration(video.duration_seconds),
+            video.upload_date or "—",
+            format_outlier(video.outlier_score),
+            video.url,
+        ]
+        if show_type:
+            row.insert(1, video.content_type)
+        rows.append(row)
+    if not rows:
+        return "(none)"
+    return _plain_table(header, rows)
+
+
+def _video_markdown_table(videos: list[VideoMetrics], lang: str, show_type: bool = False) -> str:
+    t = lambda key: translate(lang, key)  # noqa: E731
+    header = [
+        t("title"),
+        t("views"),
+        t("likes"),
+        t("comments"),
+        t("duration"),
+        t("uploaded"),
+        t("outlier_score"),
+        t("url"),
+    ]
+    if show_type:
+        header.insert(1, t("type"))
+    rows = []
+    for video in videos:
+        row = [
+            video.title.replace("|", "\\|"),
+            format_number(video.view_count),
+            format_number(video.like_count),
+            format_number(video.comment_count),
+            format_duration(video.duration_seconds),
+            video.upload_date or "—",
+            format_outlier(video.outlier_score),
+            video.url,
+        ]
+        if show_type:
+            row.insert(1, t("shorts") if video.content_type == "short" else t("long_form"))
+        rows.append(row)
+    if not rows:
+        return "_None_"
+    return _markdown_table(header, rows)
+
+
+def _delta_table(result: SnapshotResult) -> str:
+    header = ["Title", "Views Δ", "Likes Δ", "Comments Δ"]
+    rows = [
+        [
+            delta.title,
+            format_number(delta.views_delta) if delta.views_delta is not None else "new",
+            format_number(delta.likes_delta) if delta.likes_delta is not None else "new",
+            format_number(delta.comments_delta) if delta.comments_delta is not None else "new",
+        ]
+        for delta in result.video_deltas
+    ]
+    return _plain_table(header, rows)
+
+
+def _delta_markdown(result: SnapshotResult, lang: str) -> str:
+    t = lambda key: translate(lang, key)  # noqa: E731
+    header = [t("title"), t("views_delta"), t("likes_delta"), t("comments_delta")]
+    rows = []
+    for delta in result.video_deltas:
+        rows.append(
+            [
+                delta.title.replace("|", "\\|"),
+                format_number(delta.views_delta) if delta.views_delta is not None else t("new_video"),
+                format_number(delta.likes_delta) if delta.likes_delta is not None else t("new_video"),
+                format_number(delta.comments_delta)
+                if delta.comments_delta is not None
+                else t("new_video"),
+            ]
+        )
+    return _markdown_table(header, rows)
+
+
+def _top_outlier_label(channel: ChannelStats) -> str:
+    outliers = top_outliers(channel, limit=1)
+    if not outliers:
+        return "—"
+    video = outliers[0]
+    return f"{video.title} ({format_outlier(video.outlier_score)})"
+
+
+def _plain_table(header: list[str], rows: list[list[str]]) -> str:
+    widths = [len(col) for col in header]
+    for row in rows:
+        for idx, cell in enumerate(row):
+            widths[idx] = max(widths[idx], len(cell))
+    def fmt(row: list[str]) -> str:
+        return " | ".join(cell.ljust(widths[idx]) for idx, cell in enumerate(row))
+    lines = [fmt(header), "-+-".join("-" * width for width in widths)]
+    lines.extend(fmt(row) for row in rows)
+    return "\n".join(lines)
+
+
+def _markdown_table(header: list[str], rows: list[list[str]]) -> str:
+    lines = [
+        "| " + " | ".join(header) + " |",
+        "| " + " | ".join("---" for _ in header) + " |",
+    ]
+    for row in rows:
+        lines.append("| " + " | ".join(row) + " |")
+    return "\n".join(lines)

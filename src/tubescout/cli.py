@@ -1,0 +1,245 @@
+"""TubeScout command-line interface."""
+
+from __future__ import annotations
+
+import typer
+
+from tubescout import __version__
+from tubescout.engine import EngineError
+from tubescout.formatters import (
+    channel_payload,
+    dumps,
+    render_channel_markdown,
+    render_channel_text,
+    render_compare_markdown,
+    render_compare_text,
+    render_search_markdown,
+    render_search_text,
+    render_snapshot_markdown,
+    render_snapshot_text,
+    render_weekly_report,
+)
+from tubescout.i18n import normalize_lang
+from tubescout.service import (
+    channel_outliers,
+    channel_stats,
+    compare_channels,
+    search_videos,
+    snapshot_channel,
+    weekly_report,
+)
+from tubescout.validate import ValidationError
+
+app = typer.Typer(
+    name="tubescout",
+    help="Zero-key YouTube & Shorts competitor analytics.",
+    no_args_is_help=True,
+    add_completion=False,
+)
+
+
+def _version_callback(value: bool) -> None:
+    if value:
+        typer.echo(__version__)
+        raise typer.Exit()
+
+
+@app.callback()
+def main(
+    version: bool = typer.Option(
+        False,
+        "--version",
+        callback=_version_callback,
+        is_eager=True,
+        help="Show the TubeScout version.",
+    ),
+) -> None:
+    """Zero-key YouTube and Shorts competitor analytics."""
+
+
+def _output_mode(json_output: bool, markdown: bool) -> str:
+    if json_output and markdown:
+        raise typer.BadParameter("Use either --json or --markdown, not both.")
+    if json_output:
+        return "json"
+    if markdown:
+        return "markdown"
+    return "text"
+
+
+def _fail(exc: Exception) -> None:
+    typer.secho(str(exc), fg=typer.colors.RED, err=True)
+    raise typer.Exit(code=1) from exc
+
+
+@app.command()
+def channel(
+    target: str = typer.Argument(..., help="Channel @handle, UC ID, or YouTube URL."),
+    limit: int = typer.Option(12, "--limit", min=1, max=30, help="Recent videos per content type."),
+    outlier: bool = typer.Option(False, "--outlier", help="Include outlier scores and top breakouts."),
+    json_output: bool = typer.Option(False, "--json", help="Emit JSON."),
+    markdown: bool = typer.Option(False, "--markdown", help="Emit Markdown."),
+    lang: str = typer.Option("en", "--lang", help="Markdown language: en or zh-TW."),
+) -> None:
+    """Fetch public channel info and recent Shorts vs long-form videos."""
+    try:
+        mode = _output_mode(json_output, markdown)
+        report_lang = normalize_lang(lang)
+        stats = channel_stats(target, limit=limit)
+        if mode == "json":
+            typer.echo(dumps(channel_payload(stats, include_outliers=True)))
+        elif mode == "markdown":
+            typer.echo(render_channel_markdown(stats, lang=report_lang, include_outliers=True))
+        else:
+            typer.echo(render_channel_text(stats, include_outliers=outlier), nl=False)
+    except (ValidationError, EngineError, ValueError) as exc:
+        _fail(exc)
+
+
+@app.command()
+def outlier(
+    target: str = typer.Argument(..., help="Channel @handle, UC ID, or YouTube URL."),
+    limit: int = typer.Option(12, "--limit", min=1, max=30),
+    top: int = typer.Option(10, "--top", min=1, max=30),
+    json_output: bool = typer.Option(False, "--json"),
+    markdown: bool = typer.Option(False, "--markdown"),
+    lang: str = typer.Option("en", "--lang"),
+) -> None:
+    """Rank recent videos by Outlier Score (views / content-type median)."""
+    try:
+        mode = _output_mode(json_output, markdown)
+        report_lang = normalize_lang(lang)
+        payload = channel_outliers(target, limit=limit, top=top)
+        stats = channel_stats(target, limit=limit)
+        if mode == "json":
+            typer.echo(dumps(payload))
+        elif mode == "markdown":
+            typer.echo(render_channel_markdown(stats, lang=report_lang, include_outliers=True))
+        else:
+            typer.echo(render_channel_text(stats, include_outliers=True), nl=False)
+    except (ValidationError, EngineError, ValueError) as exc:
+        _fail(exc)
+
+
+@app.command()
+def search(
+    query: str = typer.Argument(..., help="Keyword query. URLs are rejected."),
+    limit: int = typer.Option(10, "--limit", min=1, max=50),
+    shorts: bool = typer.Option(False, "--shorts", help="Keep Shorts only."),
+    long: bool = typer.Option(False, "--long", help="Keep long-form only."),
+    all_types: bool = typer.Option(False, "--all", help="Keep Shorts and long-form."),
+    lang: str | None = typer.Option(None, "--lang", help="Search language, e.g. zh-TW."),
+    region: str | None = typer.Option(None, "--region", help="Region code, e.g. TW."),
+    sort: str = typer.Option("views", "--sort", help="views, date, likes, or outlier."),
+    json_output: bool = typer.Option(False, "--json"),
+    markdown: bool = typer.Option(False, "--markdown"),
+) -> None:
+    """Search public YouTube videos by keyword."""
+    try:
+        mode = _output_mode(json_output, markdown)
+        selected = [flag for flag, enabled in (("shorts", shorts), ("long", long), ("all", all_types)) if enabled]
+        if len(selected) > 1:
+            raise ValidationError("Use only one of --shorts, --long, or --all.")
+        content_filter = selected[0] if selected else "all"
+        videos = search_videos(
+            query,
+            limit=limit,
+            lang=lang,
+            region=region,
+            content_filter=content_filter,
+            sort=sort,
+        )
+        if mode == "json":
+            typer.echo(dumps([video.to_dict() for video in videos]))
+        elif mode == "markdown":
+            typer.echo(render_search_markdown(videos, query))
+        else:
+            typer.echo(render_search_text(videos, query), nl=False)
+    except (ValidationError, EngineError, ValueError) as exc:
+        _fail(exc)
+
+
+@app.command()
+def compare(
+    channels: list[str] = typer.Argument(..., help="Two to six channel handles or URLs."),
+    limit: int = typer.Option(12, "--limit", min=1, max=30),
+    json_output: bool = typer.Option(False, "--json"),
+    markdown: bool = typer.Option(False, "--markdown"),
+    lang: str = typer.Option("en", "--lang"),
+) -> None:
+    """Compare 2–6 public channels side by side."""
+    try:
+        mode = _output_mode(json_output, markdown)
+        report_lang = normalize_lang(lang)
+        stats = compare_channels(channels, limit=limit)
+        if mode == "json":
+            typer.echo(dumps([channel_payload(item) for item in stats]))
+        elif mode == "markdown":
+            typer.echo(render_compare_markdown(stats, lang=report_lang))
+        else:
+            typer.echo(render_compare_text(stats), nl=False)
+    except (ValidationError, EngineError, ValueError) as exc:
+        _fail(exc)
+
+
+@app.command()
+def snapshot(
+    target: str = typer.Argument(..., help="Channel @handle, UC ID, or YouTube URL."),
+    limit: int = typer.Option(12, "--limit", min=1, max=30),
+    db: str | None = typer.Option(None, "--db", help="SQLite path. Defaults to ~/.tubescout/tubescout.db."),
+    json_output: bool = typer.Option(False, "--json"),
+    markdown: bool = typer.Option(False, "--markdown"),
+    lang: str = typer.Option("en", "--lang"),
+) -> None:
+    """Save channel metrics locally and show growth versus the previous snapshot."""
+    try:
+        mode = _output_mode(json_output, markdown)
+        report_lang = normalize_lang(lang)
+        result = snapshot_channel(target, limit=limit, db_path=db)
+        if mode == "json":
+            typer.echo(dumps(result.to_dict()))
+        elif mode == "markdown":
+            typer.echo(render_snapshot_markdown(result, lang=report_lang))
+        else:
+            typer.echo(render_snapshot_text(result), nl=False)
+    except (ValidationError, EngineError, ValueError) as exc:
+        _fail(exc)
+
+
+@app.command()
+def report(
+    target: str = typer.Argument(..., help="Channel @handle, UC ID, or YouTube URL."),
+    limit: int = typer.Option(12, "--limit", min=1, max=30),
+    db: str | None = typer.Option(None, "--db"),
+    lang: str = typer.Option("en", "--lang", help="Report language: en or zh-TW."),
+    json_output: bool = typer.Option(False, "--json"),
+    markdown: bool = typer.Option(True, "--markdown/--no-markdown", help="Emit Markdown (default)."),
+) -> None:
+    """Generate a weekly Markdown review of a public channel."""
+    try:
+        report_lang = normalize_lang(lang)
+        payload = weekly_report(target, lang=report_lang, limit=limit, db_path=db)
+        channel_data = payload["channel"]
+        snapshot_data = payload["snapshot"]
+        if json_output:
+            body = {
+                "lang": report_lang,
+                "channel": channel_payload(channel_data),
+                "snapshot": snapshot_data.to_dict() if snapshot_data else None,
+            }
+            typer.echo(dumps(body))
+        else:
+            typer.echo(
+                render_weekly_report(channel_data, lang=report_lang, snapshot=snapshot_data),
+                nl=False,
+            )
+    except (ValidationError, EngineError, ValueError) as exc:
+        _fail(exc)
+
+
+@app.command()
+def mcp() -> None:
+    """Run the TubeScout FastMCP server over stdio."""
+    from tubescout.mcp_app import run_stdio
+
+    run_stdio()

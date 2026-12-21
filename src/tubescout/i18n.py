@@ -1,0 +1,102 @@
+"""English and Traditional Chinese (Taiwan) report strings."""
+
+from __future__ import annotations
+
+STRINGS = {
+    "en": {
+        "weekly_report": "TubeScout weekly review",
+        "channel_summary": "Channel summary",
+        "subscribers": "Subscribers",
+        "handle": "Handle",
+        "shorts": "Shorts",
+        "long_form": "Long-form",
+        "videos": "Videos",
+        "median_views": "Median views",
+        "median_likes": "Median likes",
+        "median_comments": "Median comments",
+        "median_duration": "Median duration (seconds)",
+        "cadence": "Cadence (videos / week)",
+        "delta": "Delta since last snapshot",
+        "no_previous": "No previous snapshot is stored yet. Run `tubescout snapshot` to start tracking growth.",
+        "previous_snapshot": "Previous snapshot",
+        "subscriber_delta": "Subscriber delta",
+        "top_outliers": "Top outliers",
+        "outlier_score": "Outlier",
+        "views": "Views",
+        "likes": "Likes",
+        "comments": "Comments",
+        "duration": "Duration",
+        "uploaded": "Uploaded",
+        "url": "URL",
+        "title": "Title",
+        "type": "Type",
+        "views_delta": "Views Δ",
+        "likes_delta": "Likes Δ",
+        "comments_delta": "Comments Δ",
+        "limitations": (
+            "Public metadata only. TubeScout cannot see YouTube Studio metrics such as CTR, "
+            "impressions, retention curves, or viewed-vs-swiped."
+        ),
+        "compare_title": "Channel comparison",
+        "search_title": "Search results",
+        "channel_title": "Channel analytics",
+        "snapshot_title": "Snapshot saved",
+        "new_video": "new",
+    },
+    "zh-TW": {
+        "weekly_report": "TubeScout 每週頻道回顧",
+        "channel_summary": "頻道摘要",
+        "subscribers": "訂閱人數",
+        "handle": "帳號",
+        "shorts": "Shorts 短影音",
+        "long_form": "長影片",
+        "videos": "影片",
+        "median_views": "觀看次數中位數",
+        "median_likes": "按讚數中位數",
+        "median_comments": "留言數中位數",
+        "median_duration": "片長中位數（秒）",
+        "cadence": "更新頻率（每週影片數）",
+        "delta": "與上次快照的成長",
+        "no_previous": "尚無先前快照。請先執行 `tubescout snapshot` 以便追蹤成長。",
+        "previous_snapshot": "上次快照時間",
+        "subscriber_delta": "訂閱人數變化",
+        "top_outliers": "表現突出的影片",
+        "outlier_score": "爆發分數",
+        "views": "觀看次數",
+        "likes": "按讚數",
+        "comments": "留言數",
+        "duration": "片長",
+        "uploaded": "上傳日期",
+        "url": "網址",
+        "title": "標題",
+        "type": "類型",
+        "views_delta": "觀看成長",
+        "likes_delta": "按讚成長",
+        "comments_delta": "留言成長",
+        "limitations": (
+            "僅使用公開中繼資料。TubeScout 無法取得 YouTube 工作室的點閱率、曝光次數、"
+            "續看率曲線，或 Shorts 的觀看／滑過比例。"
+        ),
+        "compare_title": "頻道比較",
+        "search_title": "搜尋結果",
+        "channel_title": "頻道分析",
+        "snapshot_title": "已儲存快照",
+        "new_video": "新影片",
+    },
+}
+
+
+def translate(lang: str, key: str) -> str:
+    table = STRINGS.get(lang) or STRINGS["en"]
+    return table.get(key) or STRINGS["en"][key]
+
+
+def normalize_lang(lang: str | None) -> str:
+    if not lang:
+        return "en"
+    cleaned = lang.strip()
+    if cleaned.lower() in {"zh-tw", "zh_tw", "zh-hant", "zh-hant-tw"}:
+        return "zh-TW"
+    if cleaned.lower() in {"en", "en-us", "en-gb"}:
+        return "en"
+    raise ValueError("lang must be 'en' or 'zh-TW'.")
