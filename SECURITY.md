@@ -4,7 +4,8 @@
 
 | Version | Supported |
 | --- | --- |
-| 0.2.x | Yes |
+| 0.3.x | Yes |
+| 0.2.x | Security fixes only |
 | 0.1.x | Security fixes only |
 
 ## Reporting a vulnerability
@@ -16,6 +17,7 @@ Please open a private GitHub security advisory on [jerry1022/tubescout](https://
 TubeScout is a local CLI and stdio MCP server for **public** YouTube metadata.
 
 - Only `@handles`, `UC…` channel IDs, 11-character video IDs, and `https://` YouTube / youtu.be URLs are accepted before any `yt-dlp` call.
+- Hashtag lookup accepts only a tag of letters, digits, and underscores, then fetches `https://www.youtube.com/hashtag/<urlencoded tag>`. User-supplied URLs, path segments, and query strings are rejected.
 - `file://`, non-HTTPS schemes, credentialed URLs, unexpected hosts, and arbitrary extractors are rejected.
 - Caption track URLs from `yt-dlp` are fetched only after HTTPS allowlist checks against YouTube and Google caption hosts. Redirect targets are re-validated.
 - Autocomplete requests are pinned to `https://suggestqueries.google.com/` with URL-encoded query parameters and a short timeout.

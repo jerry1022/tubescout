@@ -17,6 +17,8 @@ from tubescout.formatters import (
     render_comments_text,
     render_compare_markdown,
     render_compare_text,
+    render_hashtag_markdown,
+    render_hashtag_text,
     render_resolve_markdown,
     render_resolve_text,
     render_search_markdown,
@@ -35,6 +37,7 @@ from tubescout.service import (
     channel_outliers,
     channel_stats,
     compare_channels,
+    hashtag_videos,
     resolve_url,
     search_suggest,
     search_videos,
@@ -333,6 +336,38 @@ def comments(
             typer.echo(render_comments_markdown(result, questions_only=questions_only), nl=False)
         else:
             typer.echo(render_comments_text(result, questions_only=questions_only), nl=False)
+    except (ValidationError, EngineError, ValueError) as exc:
+        _fail(exc)
+
+
+@app.command()
+def hashtag(
+    tag: str = typer.Argument(
+        ...,
+        help="Hashtag with or without #. Letters, digits, and underscore only.",
+    ),
+    limit: int = typer.Option(30, "--limit", min=1, max=100, help="Videos to fetch from the public hashtag feed."),
+    shorts: bool = typer.Option(False, "--shorts", help="Keep Shorts only."),
+    long: bool = typer.Option(False, "--long", help="Keep long-form only."),
+    sort: str = typer.Option("recent", "--sort", help="recent, views, or outlier."),
+    json_output: bool = typer.Option(False, "--json"),
+    markdown: bool = typer.Option(False, "--markdown"),
+    lang: str = typer.Option("en", "--lang", help="Markdown language: en or zh-TW."),
+) -> None:
+    """Fetch a public YouTube hashtag feed and summarize Shorts vs long-form."""
+    try:
+        mode = _output_mode(json_output, markdown)
+        report_lang = normalize_lang(lang)
+        if shorts and long:
+            raise ValidationError("Use only one of --shorts or --long.")
+        content_filter = "shorts" if shorts else "long" if long else "all"
+        result = hashtag_videos(tag, limit=limit, content_filter=content_filter, sort=sort)
+        if mode == "json":
+            typer.echo(dumps(result.to_dict()))
+        elif mode == "markdown":
+            typer.echo(render_hashtag_markdown(result, lang=report_lang), nl=False)
+        else:
+            typer.echo(render_hashtag_text(result), nl=False)
     except (ValidationError, EngineError, ValueError) as exc:
         _fail(exc)
 

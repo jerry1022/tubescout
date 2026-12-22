@@ -11,6 +11,7 @@ from tubescout.i18n import normalize_lang
 from tubescout.models import (
     ChannelStats,
     CommentsResult,
+    HashtagFeedResult,
     ResolveResult,
     SnapshotResult,
     SuggestResult,
@@ -167,3 +168,26 @@ def search_suggest(
     region: str | None = None,
 ) -> SuggestResult:
     return get_engine().search_suggest(query, lang=lang, region=region)
+
+
+def hashtag_videos(
+    tag: str,
+    *,
+    limit: int = 30,
+    content_filter: str = "all",
+    sort: str = "recent",
+) -> HashtagFeedResult:
+    if content_filter not in {"all", "shorts", "long"}:
+        raise ValidationError("content filter must be all, shorts, or long.")
+    if sort not in {"recent", "views", "outlier"}:
+        raise ValidationError("sort must be recent, views, or outlier.")
+    result = get_engine().fetch_hashtag_feed(
+        tag,
+        limit=limit,
+        content_filter=content_filter,
+    )
+    apply_search_outliers(result.videos)
+    sort_key = "date" if sort == "recent" else sort
+    result.videos = sort_videos(result.videos, sort_key)
+    result.sort = sort
+    return result

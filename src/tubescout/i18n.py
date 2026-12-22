@@ -42,6 +42,20 @@ STRINGS = {
         "channel_title": "Channel analytics",
         "snapshot_title": "Snapshot saved",
         "new_video": "new",
+        "hashtag_title": "Hashtag feed",
+        "hashtag": "Hashtag",
+        "count": "Count",
+        "shorts_count": "Shorts",
+        "long_form_count": "Long-form",
+        "co_hashtags": "Top co-occurring hashtags",
+        "hashtag_sample": (
+            "Hashtag feeds are YouTube's public, partial, ranking-ordered sample. "
+            "They are not a complete catalog and not private analytics."
+        ),
+        "hashtag_empty": "The public hashtag feed returned no videos.",
+        "hashtag_unavailable": "The public hashtag feed was unavailable.",
+        "channel": "Channel",
+        "short_flag": "Short",
     },
     "zh-TW": {
         "weekly_report": "TubeScout 每週頻道回顧",
@@ -82,6 +96,20 @@ STRINGS = {
         "channel_title": "頻道分析",
         "snapshot_title": "已儲存快照",
         "new_video": "新影片",
+        "hashtag_title": "Hashtag 主題標籤動態",
+        "hashtag": "主題標籤",
+        "count": "筆數",
+        "shorts_count": "Shorts 短影音",
+        "long_form_count": "長影片",
+        "co_hashtags": "常見共現主題標籤",
+        "hashtag_sample": (
+            "Hashtag 動態是 YouTube 公開、不完整、依排序抽出的樣本，"
+            "不是完整目錄，也不是私人分析數據。"
+        ),
+        "hashtag_empty": "這個公開 Hashtag 動態沒有影片。",
+        "hashtag_unavailable": "目前無法取得這個公開 Hashtag 動態。",
+        "channel": "頻道",
+        "short_flag": "Short",
     },
 }
 

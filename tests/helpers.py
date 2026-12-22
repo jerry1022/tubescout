@@ -4,10 +4,12 @@ from __future__ import annotations
 
 from typing import Any
 
-from tubescout.analytics import enrich_channel_stats
+from tubescout.analytics import apply_search_outliers, enrich_channel_stats, numeric_median, top_co_hashtags
 from tubescout.models import (
     ChannelStats,
     CommentsResult,
+    HashtagCount,
+    HashtagFeedResult,
     ResolveResult,
     SuggestResult,
     TranscriptResult,
@@ -85,6 +87,18 @@ class FakeEngine:
             make_video("search00001", "AI Shorts TW", "short", 9000, 400, 50, 35, "2026-12-18"),
             make_video("search00002", "Long interview", "long", 3000, 90, 12, 800, "2026-12-01"),
             make_video("search00003", "Another short", "short", 1500, 70, 9, 19, "2026-12-11"),
+        ]
+        self.hashtag_results = [
+            make_video("hashshort01", "AI demo #Shorts #台灣", "short", 3400, 200, 20, 28, "2026-12-18"),
+            make_video("hashshort02", "Quiet AI clip #Shorts", "short", 1000, 80, 8, 22, "2026-12-10"),
+            make_video("hashlong001", "AI long interview #Podcast", "long", 5000, 300, 40, 720, "2026-12-12"),
+            make_video("hashlong002", "Weekly AI recap #Podcast", "long", 2000, 120, 15, 540, "2026-12-05"),
+        ]
+        self.hashtag_texts = [
+            "AI demo #Shorts #台灣",
+            "Quiet AI clip #Shorts",
+            "AI long interview #Podcast",
+            "Weekly AI recap #Podcast #Shorts",
         ]
 
     def fetch_channel(self, target: str, limit: int = 12) -> ChannelStats:
@@ -263,6 +277,47 @@ class FakeEngine:
             lang=lang,
             region=region,
             suggestions=[f"{cleaned} tutorial", f"{cleaned} shorts", f"{cleaned} 教學"],
+        )
+
+    def fetch_hashtag_feed(
+        self,
+        tag: str,
+        *,
+        limit: int = 30,
+        content_filter: str = "all",
+    ) -> HashtagFeedResult:
+        from tubescout.validate import hashtag_feed_url, validate_hashtag
+
+        cleaned = validate_hashtag(tag)
+        videos = list(self.hashtag_results)
+        texts = list(self.hashtag_texts)
+        paired = list(zip(videos, texts, strict=True))
+        if content_filter == "shorts":
+            paired = [item for item in paired if item[0].content_type == "short"]
+        elif content_filter == "long":
+            paired = [item for item in paired if item[0].content_type == "long"]
+        paired = paired[:limit]
+        videos = [item[0] for item in paired]
+        texts = [item[1] for item in paired]
+        apply_search_outliers(videos)
+        shorts = [video for video in videos if video.content_type == "short"]
+        longs = [video for video in videos if video.content_type == "long"]
+        return HashtagFeedResult(
+            hashtag=cleaned,
+            url=hashtag_feed_url(cleaned),
+            available=True,
+            note=(
+                "Hashtag feeds are YouTube's public, partial, ranking-ordered sample. "
+                "They are not a complete catalog and not private analytics."
+            ),
+            sort="recent",
+            content_filter=content_filter,
+            videos=videos,
+            shorts_count=len(shorts),
+            long_form_count=len(longs),
+            shorts_median_views=numeric_median([video.view_count for video in shorts]),
+            long_form_median_views=numeric_median([video.view_count for video in longs]),
+            co_hashtags=top_co_hashtags(texts, cleaned) or [HashtagCount(tag="Shorts", count=1)],
         )
 
 

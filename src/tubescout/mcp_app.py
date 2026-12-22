@@ -18,6 +18,9 @@ from tubescout.service import (
     compare_channels as compare_channels_service,
 )
 from tubescout.service import (
+    hashtag_videos as hashtag_videos_service,
+)
+from tubescout.service import (
     resolve_url as resolve_url_service,
 )
 from tubescout.service import (
@@ -168,6 +171,22 @@ def video_comments(
         limit=limit,
         sort=sort,
         questions_only=questions_only,
+    ).to_dict()
+
+
+@mcp.tool(annotations=READ_ONLY)
+def hashtag_videos(
+    tag: str,
+    limit: int = 30,
+    content_filter: str = "all",
+    sort: str = "recent",
+) -> dict[str, Any]:
+    """Fetch a public YouTube hashtag feed sample with Shorts split, outliers, and co-hashtags."""
+    return hashtag_videos_service(
+        tag,
+        limit=limit,
+        content_filter=content_filter,
+        sort=sort,
     ).to_dict()
 
 

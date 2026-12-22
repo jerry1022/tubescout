@@ -25,6 +25,7 @@ def test_cli_help() -> None:
         "transcript",
         "comments",
         "suggest",
+        "hashtag",
     ):
         assert command in result.stdout
 
