@@ -11,7 +11,7 @@ UrlOpen = Callable[..., Any]
 UrlValidator = Callable[[str], str]
 
 DEFAULT_TIMEOUT = 20
-USER_AGENT = "TubeScout/0.2 (+https://github.com/jerry1022/tubescout)"
+USER_AGENT = "TubeScout/0.3 (+https://github.com/jerry1022/tubescout)"
 
 
 class _AllowlistRedirectHandler(urllib.request.HTTPRedirectHandler):

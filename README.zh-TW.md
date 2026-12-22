@@ -12,7 +12,7 @@ English documentation: [README.md](README.md).
 - 自動分開 **Shorts 短影音** 與 **長影片**，並分別計算中位數
 - 以 **爆發分數**（該類型觀看次數 ÷ 中位數，例如 `3.4x`）找出爆紅標題
 - 可產出英文或繁體中文（台灣用語）的每週 Markdown 回顧
-- 可查影片詳情、批次查詢、正規網址解析、字幕、留言，以及 YouTube 自動完成關鍵字
+- 可查影片詳情、批次查詢、正規網址解析、字幕、留言、YouTube 自動完成關鍵字，以及公開 Hashtag 動態
 - 能從公開留言抽出英文與中文的觀眾提問，方便找下一支影片題目
 - 可選擇自備 `YOUTUBE_API_KEY` 加快批次數據查詢；沒有金鑰也能完整使用
 
@@ -60,6 +60,10 @@ uvx --from git+https://github.com/jerry1022/tubescout.git tubescout video dQw4w9
 uvx --from git+https://github.com/jerry1022/tubescout.git tubescout transcript dQw4w9wgGcQ --lang zh-TW --kind any --format timestamps
 uvx --from git+https://github.com/jerry1022/tubescout.git tubescout comments dQw4w9wgGcQ --limit 30 --sort top --questions-only
 uvx --from git+https://github.com/jerry1022/tubescout.git tubescout suggest "AI Shorts" --lang zh-TW --region TW
+
+# 公開 Hashtag 動態樣本：Shorts / 長影片、中位數、爆發分數、共現標籤
+uvx --from git+https://github.com/jerry1022/tubescout.git tubescout hashtag "#AI" --limit 30 --sort outlier
+uvx --from git+https://github.com/jerry1022/tubescout.git tubescout hashtag ai台灣 --shorts --markdown --lang zh-TW
 ```
 
 多數指令支援 `--json` 或 `--markdown`，方便人工閱讀與程式串接。`report` 預設輸出 Markdown；若要結構化資料請加 `--json`。`transcript` 使用 `--format text|timestamps|json`。
@@ -92,6 +96,7 @@ uvx --from git+https://github.com/jerry1022/tubescout.git tubescout mcp
 | `video_transcript` | 公開字幕，轉成純文字與時間軸片段 |
 | `video_comments` | 公開留言，並抽出觀眾提問 |
 | `search_suggest` | YouTube 搜尋自動完成關鍵字 |
+| `hashtag_videos` | 公開 Hashtag 動態樣本，含 Shorts 分流、爆發分數與共現標籤 |
 
 唯讀工具會標註 `readOnlyHint` 與 `idempotentHint`。`snapshot_channel` 只會寫入設定好的本機 SQLite（`TUBESCOUT_DB` 或 `~/.tubescout/tubescout.db`）。MCP 工具不接受 `db_path` 參數。
 
@@ -160,6 +165,7 @@ TubeScout 只能看到**公開**中繼資料。
 - 逐字稿依賴公開字幕軌。自動字幕可能缺漏、延遲，或在部分影片、語言、資料中心 IP 上被擋。
 - 留言擷取依賴公開留言是否開放。關閉留言、年齡限制或資料中心 IP 驗證時，可能只拿到較少留言，甚至沒有。觀眾提問是用規則抽取，不是語言模型。
 - 自動完成建議來自 YouTube 公開 suggest 端點，會隨語言、地區與時間變動。
+- Hashtag 動態（`/hashtag/<tag>`）是 YouTube **公開、不完整、依排序抽出的樣本**，不是使用該標籤的完整影片目錄，也不是私人分析數據。
 - TubeScout 與 YouTube、Google 沒有隸屬關係。
 
 ## 開發

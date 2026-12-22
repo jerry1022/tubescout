@@ -14,7 +14,13 @@ from typing import Any
 
 import yt_dlp
 
-from tubescout.analytics import classify_content_type, enrich_channel_stats
+from tubescout.analytics import (
+    apply_search_outliers,
+    classify_content_type,
+    enrich_channel_stats,
+    numeric_median,
+    top_co_hashtags,
+)
 from tubescout.captions import (
     CaptionParseError,
     choose_caption_format,
@@ -24,6 +30,7 @@ from tubescout.captions import (
 from tubescout.models import (
     ChannelStats,
     CommentsResult,
+    HashtagFeedResult,
     ResolveResult,
     SuggestResult,
     TranscriptResult,
@@ -40,7 +47,10 @@ from tubescout.validate import (
     ValidationError,
     YoutubeTarget,
     channel_browse_url,
+    hashtag_feed_url,
     validate_caption_url,
+    validate_hashtag,
+    validate_hashtag_feed_url,
     validate_resolve_target,
     validate_search_query,
     validate_suggest_query,
@@ -57,6 +67,11 @@ CAPTION_MAX_BYTES = 5_000_000
 SUGGEST_MAX_BYTES = 256_000
 BATCH_VIDEO_MAX = 50
 COMMENT_LIMIT_MAX = 100
+HASHTAG_LIMIT_MAX = 100
+HASHTAG_SAMPLE_NOTE = (
+    "Hashtag feeds are YouTube's public, partial, ranking-ordered sample. "
+    "They are not a complete catalog and not private analytics."
+)
 RSS_ENTRY_RE = re.compile(r"<entry>(.*?)</entry>", re.DOTALL)
 RSS_VIDEO_ID_RE = re.compile(r"<yt:videoId>([A-Za-z0-9_-]{11})</yt:videoId>")
 RSS_PUBLISHED_RE = re.compile(r"<published>([^<]+)</published>")
@@ -360,6 +375,65 @@ class YoutubeEngine:
             raise EngineError(str(exc)) from exc
         return SuggestResult(query=cleaned, lang=lang, region=region, suggestions=suggestions)
 
+    def fetch_hashtag_feed(
+        self,
+        tag: str,
+        *,
+        limit: int = 30,
+        content_filter: str = "all",
+    ) -> HashtagFeedResult:
+        cleaned = validate_hashtag(tag)
+        feed_url = hashtag_feed_url(cleaned)
+        validate_hashtag_feed_url(feed_url)
+        limit = _clamp_limit(limit, maximum=HASHTAG_LIMIT_MAX)
+        if content_filter not in {"all", "shorts", "long"}:
+            raise ValidationError("content filter must be all, shorts, or long.")
+
+        try:
+            info = self._extract(feed_url, extract_flat=True, playlistend=limit)
+        except EngineError:
+            return _empty_hashtag_result(
+                cleaned,
+                feed_url,
+                content_filter=content_filter,
+                available=False,
+                note=(
+                    "The public hashtag feed was unavailable. "
+                    + HASHTAG_SAMPLE_NOTE
+                ),
+            )
+
+        videos = self._entries_to_videos(info, hinted=None)
+        texts_by_id = _hashtag_texts_by_id(info)
+        videos = self._enrich_videos(videos)
+        if content_filter == "shorts":
+            videos = [video for video in videos if video.content_type == "short"]
+        elif content_filter == "long":
+            videos = [video for video in videos if video.content_type == "long"]
+        videos = videos[:limit]
+        apply_search_outliers(videos)
+        shorts = [video for video in videos if video.content_type == "short"]
+        longs = [video for video in videos if video.content_type == "long"]
+        texts = [texts_by_id.get(video.video_id) or video.title for video in videos]
+        note = HASHTAG_SAMPLE_NOTE
+        available = True
+        if not videos:
+            note = "The public hashtag feed returned no videos. " + HASHTAG_SAMPLE_NOTE
+        return HashtagFeedResult(
+            hashtag=cleaned,
+            url=feed_url,
+            available=available,
+            note=note,
+            sort="recent",
+            content_filter=content_filter,
+            videos=videos,
+            shorts_count=len(shorts),
+            long_form_count=len(longs),
+            shorts_median_views=numeric_median([video.view_count for video in shorts]),
+            long_form_median_views=numeric_median([video.view_count for video in longs]),
+            co_hashtags=top_co_hashtags(texts, cleaned),
+        )
+
     def _resolve_channel_url(self, parsed: YoutubeTarget) -> str:
         if parsed.kind != "video":
             return channel_browse_url(parsed)
@@ -395,7 +469,7 @@ class YoutubeEngine:
         # Defense in depth: never hand yt-dlp an unvalidated URL except ytsearch queries
         # constructed internally after keyword validation.
         if not url.startswith("ytsearch"):
-            validate_youtube_target(url)
+            _validate_extract_url(url)
 
         opts: dict[str, Any] = {
             "quiet": True,
@@ -1100,6 +1174,52 @@ def _handle_from_author(author: str | None, author_url: str | None) -> str | Non
     if author and author.startswith("@"):
         return author
     return author
+
+
+def _validate_extract_url(url: str) -> None:
+    parsed = urllib.parse.urlparse(url)
+    path = urllib.parse.unquote(parsed.path or "")
+    segments = [segment for segment in path.split("/") if segment]
+    host = (parsed.hostname or "").lower().rstrip(".")
+    if host == "www.youtube.com" and segments[:1] == ["hashtag"]:
+        validate_hashtag_feed_url(url)
+        return
+    validate_youtube_target(url)
+
+
+def _hashtag_texts_by_id(info: dict[str, Any]) -> dict[str, str]:
+    texts: dict[str, str] = {}
+    for entry in info.get("entries") or []:
+        if not entry:
+            continue
+        video_id = entry.get("id")
+        if not video_id:
+            continue
+        parts = [
+            str(part)
+            for part in (entry.get("title"), entry.get("description"))
+            if isinstance(part, str) and part.strip()
+        ]
+        texts[str(video_id)] = " ".join(parts)
+    return texts
+
+
+def _empty_hashtag_result(
+    tag: str,
+    url: str,
+    *,
+    content_filter: str,
+    available: bool,
+    note: str,
+) -> HashtagFeedResult:
+    return HashtagFeedResult(
+        hashtag=tag,
+        url=url,
+        available=available,
+        note=note,
+        sort="recent",
+        content_filter=content_filter,
+    )
 
 
 def _iso_from_timestamp(value: int | None) -> str | None:

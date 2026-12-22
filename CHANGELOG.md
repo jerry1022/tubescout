@@ -2,6 +2,20 @@
 
 All notable changes to TubeScout are documented in this file.
 
+## [0.3.0] - 2026-12-22
+
+### Added
+
+- CLI command: `hashtag` for public YouTube hashtag feeds (`--limit`, `--shorts` / `--long`, `--sort recent|views|outlier`, `--json` / `--markdown`)
+- FastMCP tool: `hashtag_videos` with the same filters; annotated `readOnlyHint` and `idempotentHint`
+- Per-video public fields plus summary counts, Shorts vs long-form median views, Outlier Scores, and top co-occurring hashtags from available titles and descriptions
+- English and Traditional Chinese (`zh-TW`) Markdown for hashtag results
+
+### Security
+
+- Hashtag input accepts only letters, digits, and underscores after an optional leading `#`; URLs, paths, spaces, and overlong tags are rejected
+- Hashtag fetches are built only as `https://www.youtube.com/hashtag/<urlencoded tag>` and re-validated before in-process `yt-dlp` extraction
+
 ## [0.2.0] - 2026-12-21
 
 ### Added

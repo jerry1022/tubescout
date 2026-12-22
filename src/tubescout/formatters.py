@@ -11,6 +11,7 @@ from tubescout.i18n import translate
 from tubescout.models import (
     ChannelStats,
     CommentsResult,
+    HashtagFeedResult,
     ResolveResult,
     SnapshotResult,
     SuggestResult,
@@ -415,6 +416,63 @@ def render_suggest_text(result: SuggestResult) -> str:
     return "\n".join(lines).rstrip() + "\n"
 
 
+def render_hashtag_text(result: HashtagFeedResult) -> str:
+    lines = [
+        f"Hashtag: #{result.hashtag}",
+        f"URL: {result.url}",
+        f"Videos: {len(result.videos)} | Shorts: {result.shorts_count} | Long-form: {result.long_form_count}",
+        f"Shorts median views: {format_number(result.shorts_median_views)} | "
+        f"Long-form median views: {format_number(result.long_form_median_views)}",
+        "",
+    ]
+    if not result.available:
+        lines.append("The public hashtag feed was unavailable.")
+    elif not result.videos:
+        lines.append("The public hashtag feed returned no videos.")
+    else:
+        lines.append(_hashtag_video_table(result.videos))
+    lines.extend(["", "Top co-occurring hashtags"])
+    if not result.co_hashtags:
+        lines.append("(none)")
+    else:
+        lines.extend(f"- #{item.tag} ({item.count})" for item in result.co_hashtags)
+    if result.note:
+        lines.extend(["", result.note])
+    return "\n".join(lines).rstrip() + "\n"
+
+
+def render_hashtag_markdown(result: HashtagFeedResult, lang: str = "en") -> str:
+    t = lambda key: translate(lang, key)  # noqa: E731
+    lines = [
+        f"# {t('hashtag_title')}: #{result.hashtag}",
+        "",
+        f"- {t('url')}: {result.url}",
+        f"- {t('count')}: {len(result.videos)}",
+        (
+            f"- {t('shorts_count')}: {result.shorts_count} | "
+            f"{t('median_views')}: {format_number(result.shorts_median_views)}"
+        ),
+        (
+            f"- {t('long_form_count')}: {result.long_form_count} | "
+            f"{t('median_views')}: {format_number(result.long_form_median_views)}"
+        ),
+        "",
+    ]
+    if not result.available:
+        lines.extend([t("hashtag_unavailable"), ""])
+    elif not result.videos:
+        lines.extend([t("hashtag_empty"), ""])
+    else:
+        lines.extend([_hashtag_markdown_table(result.videos, lang), ""])
+    lines.extend([f"## {t('co_hashtags')}", ""])
+    if not result.co_hashtags:
+        lines.append("_None_")
+    else:
+        lines.extend(f"- #{item.tag} ({item.count})" for item in result.co_hashtags)
+    lines.extend(["", t("hashtag_sample"), ""])
+    return "\n".join(lines)
+
+
 def render_suggest_markdown(result: SuggestResult) -> str:
     lines = [f"# YouTube suggestions: {result.query}", ""]
     if result.lang:
@@ -448,6 +506,59 @@ def _stats_markdown(stats: Any, lang: str) -> str:
             f"- {t('cadence')}: {format_number(stats.cadence_per_week)}",
         ]
     )
+
+
+def _hashtag_video_table(videos: list[VideoMetrics]) -> str:
+    header = ["ID", "Title", "Channel", "Views", "Duration", "Short", "Uploaded", "Outlier", "URL"]
+    rows = [
+        [
+            video.video_id,
+            video.title,
+            video.channel_title or "—",
+            format_number(video.view_count),
+            format_duration(video.duration_seconds),
+            "yes" if video.content_type == "short" else "no",
+            video.upload_date or "—",
+            format_outlier(video.outlier_score),
+            video.url,
+        ]
+        for video in videos
+    ]
+    if not rows:
+        return "(none)"
+    return _plain_table(header, rows)
+
+
+def _hashtag_markdown_table(videos: list[VideoMetrics], lang: str) -> str:
+    t = lambda key: translate(lang, key)  # noqa: E731
+    header = [
+        "ID",
+        t("title"),
+        t("channel"),
+        t("views"),
+        t("duration"),
+        t("short_flag"),
+        t("uploaded"),
+        t("outlier_score"),
+        t("url"),
+    ]
+    rows = [
+        [
+            video.video_id,
+            video.title.replace("|", "\\|"),
+            (video.channel_title or "—").replace("|", "\\|"),
+            format_number(video.view_count),
+            format_duration(video.duration_seconds),
+            "yes" if video.content_type == "short" else "no",
+            video.upload_date or "—",
+            format_outlier(video.outlier_score),
+            video.url,
+        ]
+        for video in videos
+    ]
+    if not rows:
+        return "_None_"
+    return _markdown_table(header, rows)
 
 
 def _video_table(videos: list[VideoMetrics], show_type: bool = False) -> str:

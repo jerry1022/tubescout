@@ -35,6 +35,7 @@ def test_mcp_tool_registration_and_execution(
                 "video_transcript",
                 "video_comments",
                 "search_suggest",
+                "hashtag_videos",
             }
             by_name = {tool.name: tool for tool in tools}
             for name in (
@@ -49,6 +50,7 @@ def test_mcp_tool_registration_and_execution(
                 "video_transcript",
                 "video_comments",
                 "search_suggest",
+                "hashtag_videos",
             ):
                 annotations = by_name[name].annotations
                 assert annotations is not None
@@ -131,5 +133,22 @@ def test_mcp_tool_registration_and_execution(
                 "search_suggest", {"query": "AI Shorts", "lang": "zh-TW", "region": "TW"}
             )
             assert suggest.data["suggestions"]
+
+            hashtag_schema = (
+                getattr(by_name["hashtag_videos"], "input_schema", None)
+                or getattr(by_name["hashtag_videos"], "inputSchema", None)
+                or {}
+            )
+            hashtag_props = hashtag_schema.get("properties") or {}
+            assert "db_path" not in hashtag_props
+            assert "path" not in hashtag_props
+
+            hashtag = await client.call_tool(
+                "hashtag_videos", {"tag": "#AI", "limit": 10, "sort": "outlier"}
+            )
+            assert hashtag.data["hashtag"] == "AI"
+            assert hashtag.data["videos"]
+            assert hashtag.data["summary"]["shorts_count"] >= 1
+            assert hashtag.data["co_hashtags"]
 
     asyncio.run(_run())

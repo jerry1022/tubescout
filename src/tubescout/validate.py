@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 from typing import Literal
-from urllib.parse import parse_qs, unquote, urlparse
+from urllib.parse import parse_qs, quote, unquote, urlparse
 
 HANDLE_RE = re.compile(r"^@[A-Za-z0-9._-]{3,30}$")
 CHANNEL_ID_RE = re.compile(r"^UC[A-Za-z0-9_-]{22}$")
@@ -13,6 +13,8 @@ VIDEO_ID_RE = re.compile(r"^[A-Za-z0-9_-]{11}$")
 CUSTOM_NAME_RE = re.compile(r"^[A-Za-z0-9._-]{1,100}$")
 SEARCH_QUERY_MAX = 200
 SUGGEST_QUERY_MIN = 1
+HASHTAG_MAX = 100
+HASHTAG_FEED_HOST = "www.youtube.com"
 
 ALLOWED_HOSTS = frozenset(
     {
@@ -123,6 +125,61 @@ def validate_suggest_query(query: str) -> str:
     if len(cleaned) < SUGGEST_QUERY_MIN:
         raise ValidationError("Suggest query is required.")
     return cleaned
+
+
+def _is_hashtag_char(char: str) -> bool:
+    return char == "_" or char.isalnum()
+
+
+def validate_hashtag(value: str) -> str:
+    """Accept a public YouTube hashtag: optional leading #, then letters/digits/underscore."""
+    if value is None:
+        raise ValidationError("Hashtag is required.")
+    raw = value.strip()
+    if not raw:
+        raise ValidationError("Hashtag is required.")
+    if "\x00" in raw or any(ord(ch) < 32 for ch in raw):
+        raise ValidationError("Hashtag contains invalid control characters.")
+    if raw.startswith("#"):
+        raw = raw[1:]
+    if not raw:
+        raise ValidationError("Hashtag is required.")
+    if len(raw) > HASHTAG_MAX:
+        raise ValidationError(f"Hashtag must be at most {HASHTAG_MAX} characters.")
+    if not all(_is_hashtag_char(ch) for ch in raw):
+        raise ValidationError(
+            "Hashtag may contain only letters, digits, and underscores. "
+            "URLs, paths, spaces, and punctuation are rejected."
+        )
+    return raw
+
+
+def hashtag_feed_url(tag: str) -> str:
+    """Build the only allowed public hashtag feed URL for a validated tag."""
+    cleaned = validate_hashtag(tag)
+    encoded = quote(cleaned, safe="")
+    return validate_hashtag_feed_url(f"https://{HASHTAG_FEED_HOST}/hashtag/{encoded}")
+
+
+def validate_hashtag_feed_url(url: str) -> str:
+    """Accept only https://www.youtube.com/hashtag/<urlencoded tag>."""
+    raw = validate_https_allowlisted_url(
+        url,
+        exact_hosts=frozenset({HASHTAG_FEED_HOST}),
+        purpose="Hashtag feed URL",
+    )
+    parsed = urlparse(raw)
+    if parsed.query or parsed.fragment or parsed.params:
+        raise ValidationError("Hashtag feed URL must not include a query, fragment, or params.")
+    path = unquote(parsed.path or "")
+    if "\\" in path or ".." in path.split("/"):
+        raise ValidationError("Hashtag feed URL path is invalid.")
+    segments = [segment for segment in path.split("/") if segment]
+    if len(segments) != 2 or segments[0] != "hashtag":
+        raise ValidationError("Hashtag feed URL path must be /hashtag/<tag>.")
+    tag = validate_hashtag(segments[1])
+    canonical = f"https://{HASHTAG_FEED_HOST}/hashtag/{quote(tag, safe='')}"
+    return canonical
 
 
 def hostname_matches(host: str, exact: frozenset[str], suffixes: tuple[str, ...] = ()) -> bool:

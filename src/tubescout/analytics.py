@@ -2,10 +2,15 @@
 
 from __future__ import annotations
 
+import re
 from datetime import datetime
 from statistics import median
 
-from tubescout.models import ChannelStats, TypeStats, VideoMetrics
+from tubescout.models import ChannelStats, HashtagCount, TypeStats, VideoMetrics
+
+HASHTAG_IN_TEXT_RE = re.compile(r"#(\w+)", re.UNICODE)
+CO_HASHTAG_LIMIT = 10
+HASHTAG_TOKEN_MAX = 100
 
 SHORTS_MAX_SECONDS = 180
 
@@ -110,3 +115,36 @@ def apply_search_outliers(videos: list[VideoMetrics]) -> list[VideoMetrics]:
     apply_outlier_scores(shorts, numeric_median([video.view_count for video in shorts]))
     apply_outlier_scores(longs, numeric_median([video.view_count for video in longs]))
     return videos
+
+
+def extract_hashtags_from_text(text: str | None) -> list[str]:
+    found: list[str] = []
+    for match in HASHTAG_IN_TEXT_RE.finditer(text or ""):
+        tag = match.group(1)
+        if not tag or len(tag) > HASHTAG_TOKEN_MAX:
+            continue
+        if all(char == "_" or char.isalnum() for char in tag):
+            found.append(tag)
+    return found
+
+
+def top_co_hashtags(
+    texts: list[str],
+    queried: str,
+    *,
+    limit: int = CO_HASHTAG_LIMIT,
+) -> list[HashtagCount]:
+    queried_key = queried.casefold()
+    counts: dict[str, int] = {}
+    display: dict[str, str] = {}
+    for text in texts:
+        seen: set[str] = set()
+        for tag in extract_hashtags_from_text(text):
+            key = tag.casefold()
+            if key == queried_key or key in seen:
+                continue
+            seen.add(key)
+            counts[key] = counts.get(key, 0) + 1
+            display.setdefault(key, tag)
+    ranked = sorted(counts.items(), key=lambda item: (-item[1], item[0]))
+    return [HashtagCount(tag=display[key], count=count) for key, count in ranked[:limit]]

@@ -13,6 +13,7 @@ SearchSort = Literal["views", "date", "likes", "outlier"]
 CaptionKind = Literal["manual", "auto", "any"]
 TranscriptFormat = Literal["text", "timestamps", "json"]
 CommentSort = Literal["top", "new"]
+HashtagSort = Literal["recent", "views", "outlier"]
 
 
 @dataclass
@@ -225,3 +226,56 @@ class ResolveResult:
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
+
+
+@dataclass
+class HashtagCount:
+    tag: str
+    count: int
+
+    def to_dict(self) -> dict[str, Any]:
+        return asdict(self)
+
+
+@dataclass
+class HashtagFeedResult:
+    hashtag: str
+    url: str
+    available: bool
+    note: str | None
+    sort: str
+    content_filter: str
+    videos: list[VideoMetrics] = field(default_factory=list)
+    shorts_count: int = 0
+    long_form_count: int = 0
+    shorts_median_views: float | None = None
+    long_form_median_views: float | None = None
+    co_hashtags: list[HashtagCount] = field(default_factory=list)
+
+    def to_dict(self) -> dict[str, Any]:
+        videos = []
+        for video in self.videos:
+            item = video.to_dict()
+            item["id"] = video.video_id
+            item["channel"] = video.channel_title
+            item["views"] = video.view_count
+            item["duration"] = video.duration_seconds
+            item["is_short"] = video.content_type == "short"
+            videos.append(item)
+        return {
+            "hashtag": self.hashtag,
+            "url": self.url,
+            "available": self.available,
+            "note": self.note,
+            "sort": self.sort,
+            "content_filter": self.content_filter,
+            "summary": {
+                "count": len(self.videos),
+                "shorts_count": self.shorts_count,
+                "long_form_count": self.long_form_count,
+                "shorts_median_views": self.shorts_median_views,
+                "long_form_median_views": self.long_form_median_views,
+            },
+            "co_hashtags": [item.to_dict() for item in self.co_hashtags],
+            "videos": videos,
+        }
