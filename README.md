@@ -202,3 +202,16 @@ offline in the HTML file. Video links require internet access.
 Ideas rank sampled questions by frequency, then known likes, after normalizing Unicode width, case,
 whitespace and common trailing punctuation. Different wording stays separate.
 MCP weekly_report includes growth and video_comments includes ideas.
+
+## Offline growth replay
+
+```bash
+uv run tubescout replay @handle > replay.html
+uv run tubescout replay @handle --limit 60 --json
+```
+
+Use a saved handle or UC ID. Replay selects snapshots at least one hour apart, working backwards
+through the latest 30 records by default. Play or scrub the timeline and filter by format.
+The Traditional Chinese dashboard ranks total views, views gained per day across two observations,
+or the difference between consecutive daily rates across three observations. Missing counts stay
+unranked. The HTML contains the sampled titles, IDs and view history. Review it before sharing.

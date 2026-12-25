@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TubeScout · 成長回放</title>
+<style>
+*{box-sizing:border-box}body{background:#10151e;color:#f6f7f9;margin:0;font:16px system-ui;font-variant-numeric:tabular-nums}
+main{width:min(94%,960px);margin:5vh auto}header{color:#81ead2;letter-spacing:3px;font-size:13px;font-weight:700}
+h1{font-size:clamp(26px,4vw,42px);margin:.35em 0}nav,.controls{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+nav{margin:25px 0}button,select{background:#243043;color:inherit;border:none;border-radius:9px;padding:11px 15px;
+font:inherit;cursor:pointer}button[aria-pressed=true],#play{background:#81ead2;color:#10151e;font-weight:700}
+select{margin-left:auto}section{background:#192231;border-radius:16px;padding:20px}
+input{flex:1;min-width:100px;accent-color:#81ead2}small,p,footer{color:#acbacd;font-size:14px;line-height:1.7}
+article{display:grid;grid-template-columns:30px 1fr auto;gap:12px;align-items:center;border-top:1px solid #304159;padding:15px 0}
+a{color:inherit;text-decoration:none;overflow-wrap:anywhere}a:hover{text-decoration:underline}
+i{display:block;height:6px;background:#81ead2;border-radius:4px;margin-top:9px}
+b{font-size:19px}footer{margin:18px auto}output{font-size:14px}#summary{color:#eee}
+</style>
+<main><header>TUBESCOUT　/　REPLAY</header><h1 id="title"></h1>
+<nav><button data-key="view_count">總觀看</button><button data-key="daily">日均增量</button>
+<button data-key="change">加速榜</button>
+<select aria-label="影片類型"><option value="">所有影片</option><option value="short">Shorts</option>
+<option value="long">長影片</option></select></nav>
+<section><div class="controls"><button id="play">▶ 回放</button>
+<input type="range" min="0" aria-label="快照時間"><output></output></div>
+<p id="summary" aria-live="polite"></p><div id="list"></div></section>
+<footer>每次只比較當時的樣本。日均增量按實際間隔換算，加速榜顯示最近兩段日均增量之差。
+綠色代表非負值，橘色代表負值，條長按當期最大絕對值縮放。缺少可比較資料的影片不列入排名。</footer></main>
+<script type="application/json" id="data">REPLAY_DATA</script>
+<script>
+const $=s=>document.querySelector(s), data=JSON.parse($('#data').textContent), historyFrames=data.frames;
+const slider=$('input'), play=$('#play'), modes=document.querySelectorAll('[data-key]');
+let metric=historyFrames.length>=3?'change':'daily', timer;
+slider.max=historyFrames.length-1;slider.value=slider.max;
+$('#title').textContent=data.title;
+const stamp=f=>f.at.slice(0,16).replace('T',' ');
+function draw(){
+ const index=Number(slider.value), frame=historyFrames[index];
+ modes.forEach(b=>b.setAttribute('aria-pressed',b.dataset.key===metric));
+ $('output').textContent=stamp(frame)+' UTC · '+(index+1)+' / '+historyFrames.length;
+ const rows=Object.values(frame.videos).filter(v=>!$('select').value||v.content_type===$('select').value);
+ const ranked=rows.filter(v=>v[metric]!=null).sort((a,b)=>b[metric]-a[metric]);
+ const needed={view_count:1,daily:2,change:3}[metric];
+ $('#summary').textContent=index+1<needed?'需要 '+needed+' 個時間點，請往右拖動時間軸':
+  (needed>1?historyFrames.slice(index+1-needed,index+1).map(stamp).join(' → ')+'　':'')+
+  ranked.length+' / '+rows.length+' 支可排名';
+ const peak=Math.max(1,...ranked.map(v=>Math.abs(v[metric])));
+ $('#list').replaceChildren();
+ ranked.forEach((v,n)=>{
+  const line=document.createElement('article'), rank=document.createElement('small'),
+   name=document.createElement('a'), bar=document.createElement('i'), value=document.createElement('b');
+  rank.textContent=String(n+1).padStart(2,'0');
+  name.href='https://www.youtube.com/watch?v='+encodeURIComponent(v.video_id);
+  name.textContent=(v.content_type==='short'?'Shorts':'長影片')+'　'+(v.title||v.video_id);
+  bar.style.width=100*Math.abs(v[metric])/peak+'%';
+  if(v[metric]<0)bar.style.background=value.style.color='#ffad80';
+  value.textContent=v[metric].toLocaleString('zh-TW',{signDisplay:metric==='view_count'?'auto':'exceptZero'});
+  name.append(bar);line.append(rank,name,value);$('#list').append(line);
+ });
+}
+function stop(){clearInterval(timer);timer=null;play.textContent='▶ 回放'}
+play.onclick=()=>{
+ if(timer)return stop();
+ if(slider.value===slider.max)slider.value=0;
+ draw();play.textContent='Ⅱ 暫停';
+ timer=setInterval(()=>{slider.stepUp();draw();if(slider.value===slider.max)stop()},1300);
+};
+slider.oninput=()=>{stop();draw()};$('select').onchange=draw;
+modes.forEach(b=>b.onclick=()=>{metric=b.dataset.key;draw()});draw();
+</script></html>

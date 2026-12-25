@@ -419,3 +419,23 @@ def mcp() -> None:
     from tubescout.mcp_app import run_stdio
 
     run_stdio()
+
+
+@app.command()
+def replay(
+    target: str = typer.Argument(..., help="Saved channel @handle or UC ID."),
+    db: str | None = typer.Option(None, "--db"),
+    limit: int = typer.Option(30, "--limit", min=2, max=120),
+    json_output: bool = typer.Option(False, "--json"),
+) -> None:
+    """Replay local snapshots as interactive HTML or JSON, without network access."""
+    import sqlite3
+
+    from tubescout.momentum import render_replay
+    from tubescout.momentum import replay as load_replay
+
+    try:
+        data = load_replay(target, db, limit)
+        typer.echo(dumps(data) if json_output else render_replay(data))
+    except (ValueError, OSError, sqlite3.Error) as exc:
+        _fail(exc)
