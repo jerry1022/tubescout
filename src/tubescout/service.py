@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
 from tubescout.analytics import apply_search_outliers, sort_videos, top_outliers
 from tubescout.engine import YoutubeEngine
 from tubescout.formatters import channel_payload
 from tubescout.i18n import normalize_lang
+from tubescout.insights import growth
 from tubescout.models import (
     ChannelStats,
     CommentsResult,
@@ -78,7 +80,10 @@ def compare_channels(targets: list[str], limit: int = 12) -> list[ChannelStats]:
         raise ValidationError("Compare requires 2 to 6 public channels.")
     for target in targets:
         validate_youtube_target(target)
-    return [channel_stats(target, limit=limit) for target in targets]
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        results = pool.map(lambda target: channel_stats(target, limit=limit), dict.fromkeys(targets))
+        by_target = dict(zip(dict.fromkeys(targets), results, strict=True))
+    return [by_target[target] for target in targets]
 
 
 def snapshot_channel(
@@ -97,11 +102,12 @@ def weekly_report(
 ) -> dict[str, Any]:
     lang = normalize_lang(lang)
     channel = channel_stats(target, limit=limit)
-    snapshot = delta_against_latest(channel, db_path=db_path)
+    snapshot = delta_against_latest(channel, db_path=db_path, weekly=True)
     return {
         "lang": lang,
         "channel": channel,
         "snapshot": snapshot,
+        "growth": growth(snapshot),
     }
 
 
