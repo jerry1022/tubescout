@@ -2,6 +2,22 @@
 
 All notable changes to TubeScout are documented in this file.
 
+## [0.5.0] - 2026-12-25
+
+### Creator research
+
+- Compare title patterns, weekday performance and rival topic gaps with `tubescout studio @owner @rival --html > studio.html`. The Traditional Chinese board lets you filter videos, shortlist ideas and export a text plan.
+- Use `--offline` to read each channel's latest saved snapshot without contacting YouTube. Check the individual capture times before comparing channels.
+- Use the new MCP tools `creator_studio` and `channel_watchlist`.
+
+### Tracking and replay
+
+- Build a local watchlist with `tubescout watch add @owner @rival`. Run `tubescout watch run` to refresh it and save snapshots.
+- Use `tubescout replay @owner > replay.html` to explore changes in video rankings over time. Daily rates need two observations at least an hour apart. Changes in rates need three.
+- The release includes the growth dashboard, weekly snapshot improvements and viewer idea rankings introduced in the v0.4.0 milestone.
+
+Reports use public samples. Title matches and weekday medians are descriptive and do not establish causation.
+
 ## [0.4.0] - 2026-12-25
 
 ### Added
