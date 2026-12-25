@@ -2,6 +2,24 @@
 
 All notable changes to TubeScout are documented in this file.
 
+## [0.4.0] - 2026-12-25
+
+### Added
+
+- Explore growth with a sortable, offline dashboard. Run `tubescout report @handle --html > radar.html` and open the file locally. Add `--lang zh-TW` for Traditional Chinese.
+- Rank recurring viewer questions by frequency and likes with `tubescout comments VIDEO_ID --ideas`.
+- Read daily view changes in weekly reports and access the new `growth` and `ideas` fields from MCP.
+
+### Changed
+
+- Weekly reports compare against the snapshot closest to seven days ago. The interval may vary. Save daily snapshots with `tubescout snapshot @handle`. Rates require comparable counts at least an hour apart.
+- Channel comparisons fetch up to three channels concurrently. Batch video requests reuse results for duplicate IDs while preserving input order.
+
+### Fixed
+
+- Missing engagement counts are distinguished from videos absent in the comparison snapshot.
+- Saving a database preserves permissions on existing parent directories.
+
 ## [0.3.0] - 2026-12-22
 
 ### Added
