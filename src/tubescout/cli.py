@@ -7,6 +7,7 @@ from typing import Any
 import typer
 
 from tubescout import __version__
+from tubescout.dashboard import dashboard
 from tubescout.engine import EngineError
 from tubescout.formatters import (
     channel_payload,
@@ -33,6 +34,7 @@ from tubescout.formatters import (
     render_weekly_report,
 )
 from tubescout.i18n import normalize_lang
+from tubescout.insights import ideas
 from tubescout.service import (
     channel_outliers,
     channel_stats,
@@ -233,6 +235,7 @@ def report(
     db: str | None = typer.Option(None, "--db"),
     lang: str = typer.Option("en", "--lang", help="Report language: en or zh-TW."),
     json_output: bool = typer.Option(False, "--json"),
+    html: bool = typer.Option(False, "--html", help="Print a standalone HTML dashboard."),
     markdown: bool = typer.Option(True, "--markdown/--no-markdown", help="Emit Markdown (default)."),
 ) -> None:
     """Generate a weekly Markdown review of a public channel."""
@@ -241,10 +244,15 @@ def report(
         payload = weekly_report(target, lang=report_lang, limit=limit, db_path=db)
         channel_data = payload["channel"]
         snapshot_data = payload["snapshot"]
-        if json_output:
+        if html and json_output:
+            raise ValueError("Choose either --html or --json.")
+        if html:
+            typer.echo(dashboard(channel_data, snapshot_data, report_lang))
+        elif json_output:
             body = {
                 "lang": report_lang,
                 "channel": channel_payload(channel_data),
+                "growth": payload["growth"],
                 "snapshot": snapshot_data.to_dict() if snapshot_data else None,
             }
             typer.echo(dumps(body))
@@ -319,6 +327,7 @@ def transcript(
 
 @app.command()
 def comments(
+    rank: bool = typer.Option(False, "--ideas", help="Rank repeated viewer questions."),
     target: str = typer.Argument(..., help="Video ID or YouTube URL."),
     limit: int = typer.Option(30, "--limit", min=1, max=100),
     sort: str = typer.Option("top", "--sort", help="top or new."),
@@ -330,7 +339,17 @@ def comments(
     try:
         mode = _output_mode(json_output, markdown)
         result = video_comments(target, limit=limit, sort=sort, questions_only=questions_only)
-        if mode == "json":
+        if rank:
+            rows = ideas(result.viewer_questions)
+            if mode == "json":
+                typer.echo(dumps({"ideas": rows}))
+            else:
+                typer.echo(("## " if markdown else "") + "Viewer ideas · mentions / likes")
+                if not rows:
+                    typer.echo("No questions found.")
+                for row in rows:
+                    typer.echo(f"- {row['mentions']} / {row['likes']} · {row['question']}")
+        elif mode == "json":
             typer.echo(dumps(result.to_dict()))
         elif mode == "markdown":
             typer.echo(render_comments_markdown(result, questions_only=questions_only), nl=False)

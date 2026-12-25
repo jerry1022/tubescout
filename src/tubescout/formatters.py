@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 import json
+from datetime import datetime
 from typing import Any
 
 from tubescout.analytics import top_outliers
 from tubescout.captions import format_timestamp
 from tubescout.i18n import translate
+from tubescout.insights import growth
 from tubescout.models import (
     ChannelStats,
     CommentsResult,
@@ -254,6 +256,10 @@ def render_weekly_report(
         "",
     ]
     if snapshot and snapshot.previous_captured_at:
+        zh = lang == "zh-TW"
+        span = datetime.fromisoformat(snapshot.captured_at) - datetime.fromisoformat(snapshot.previous_captured_at)
+        label = "實際比較天數" if zh else "Observed days"
+        lines.append(f"- {label}: {span.total_seconds()/86400:.2f}")
         lines.extend(
             [
                 f"- {t('previous_snapshot')}: {snapshot.previous_captured_at}",
@@ -263,6 +269,12 @@ def render_weekly_report(
                 "",
             ]
         )
+        ranked = growth(snapshot)
+        if ranked:
+            lines.extend(["## " + ("成長雷達 · 日均觀看增量" if zh else "Growth radar · views/day"), ""])
+            for row in ranked[:5]:
+                lines.append(f"- {row['views_per_day']:+,.1f} · {row['title']}")
+            lines.append("")
     else:
         lines.extend([t("no_previous"), ""])
     lines.extend(
@@ -624,9 +636,9 @@ def _delta_table(result: SnapshotResult) -> str:
     rows = [
         [
             delta.title,
-            format_number(delta.views_delta) if delta.views_delta is not None else "new",
-            format_number(delta.likes_delta) if delta.likes_delta is not None else "new",
-            format_number(delta.comments_delta) if delta.comments_delta is not None else "new",
+            "first observed" if delta.first_seen else format_number(delta.views_delta),
+            "first observed" if delta.first_seen else format_number(delta.likes_delta),
+            "first observed" if delta.first_seen else format_number(delta.comments_delta),
         ]
         for delta in result.video_deltas
     ]
@@ -641,11 +653,9 @@ def _delta_markdown(result: SnapshotResult, lang: str) -> str:
         rows.append(
             [
                 delta.title.replace("|", "\\|"),
-                format_number(delta.views_delta) if delta.views_delta is not None else t("new_video"),
-                format_number(delta.likes_delta) if delta.likes_delta is not None else t("new_video"),
-                format_number(delta.comments_delta)
-                if delta.comments_delta is not None
-                else t("new_video"),
+                t("new_video") if delta.first_seen else format_number(delta.views_delta),
+                t("new_video") if delta.first_seen else format_number(delta.likes_delta),
+                t("new_video") if delta.first_seen else format_number(delta.comments_delta),
             ]
         )
     return _markdown_table(header, rows)

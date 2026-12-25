@@ -184,3 +184,16 @@ uv build
 ## 授權
 
 MIT，見 [LICENSE](LICENSE)。
+
+## 成長雷達與留言選題
+
+```bash
+uv run tubescout snapshot @handle
+# 至少一小時後再執行報表，建議每天保存一次快照
+uv run tubescout report @handle --lang zh-TW --html > radar.html
+uv run tubescout comments dQw4w9wgGcQ --ideas --limit 100
+```
+
+週報選最接近七天前的快照，實際間隔可能超過或短於七天。日均增量是兩次觀看數之差除以經過天數。未滿一小時、缺值或沒有共同影片時不推算。首次出現在比較樣本中的影片不一定是新上架。HTML 可離線篩選影片類型、點欄名排序。點影片連結需連網。
+
+選題榜只使用這次抓到的觀眾提問，統一全半形、英文大小寫、空白與常見句尾標點後，依次數、已知按讚總數排序。語意相似但用字不同的問題會分開列出。MCP 的 weekly_report 回傳 growth，video_comments 回傳 ideas。

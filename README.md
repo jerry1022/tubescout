@@ -184,3 +184,21 @@ See [SECURITY.md](SECURITY.md). TubeScout validates YouTube targets before extra
 ## License
 
 MIT. See [LICENSE](LICENSE).
+
+## Growth radar and viewer ideas
+
+```bash
+uv run tubescout snapshot @handle
+# Wait at least an hour before reporting. Daily snapshots are recommended.
+uv run tubescout report @handle --html > radar.html
+uv run tubescout comments dQw4w9wgGcQ --ideas --limit 100
+```
+
+Reports use the snapshot closest to seven days ago. The actual interval can be shorter or longer.
+Views/day divides the observed change by elapsed days and requires two counts at least one hour apart.
+A first observation in the sample does not establish a publication date. Filter by format and sort by column
+offline in the HTML file. Video links require internet access.
+
+Ideas rank sampled questions by frequency, then known likes, after normalizing Unicode width, case,
+whitespace and common trailing punctuation. Different wording stays separate.
+MCP weekly_report includes growth and video_comments includes ideas.
