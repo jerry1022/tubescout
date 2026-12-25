@@ -439,3 +439,43 @@ def replay(
         typer.echo(dumps(data) if json_output else render_replay(data))
     except (ValueError, OSError, sqlite3.Error) as exc:
         _fail(exc)
+
+
+@app.command()
+def studio(
+    targets: list[str] = typer.Argument(..., help="Your channel followed by up to five rivals."),
+    limit: int = typer.Option(30, "--limit", min=1, max=30),
+    json_output: bool = typer.Option(False, "--json"),
+) -> None:
+    """Compare title patterns, publishing weekdays and rival topic gaps."""
+    from tubescout.studio import render
+    from tubescout.studio import studio as analyze_channels
+
+    try:
+        data = analyze_channels(targets, limit)
+        typer.echo(dumps(data) if json_output else render(data))
+    except (ValueError, EngineError) as exc:
+        _fail(exc)
+
+
+@app.command()
+def watch(
+    action: str = typer.Argument(..., help="add, remove, list or run"),
+    targets: list[str] | None = typer.Argument(None, help="Channels for add or remove."),
+    limit: int = typer.Option(12, "--limit", min=1, max=30),
+    db: str | None = typer.Option(None, "--db"),
+    json_output: bool = typer.Option(False, "--json"),
+) -> None:
+    """Manage the local watchlist or refresh all saved channels once."""
+    import sqlite3
+
+    from tubescout.watch import render_watch
+    from tubescout.watch import watch as manage_watch
+
+    try:
+        data = manage_watch(action, targets, limit, db)
+        typer.echo(dumps(data) if json_output else render_watch(data))
+        if data.get("errors"):
+            raise typer.Exit(code=1)
+    except (ValueError, OSError, sqlite3.Error) as exc:
+        _fail(exc)

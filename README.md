@@ -215,3 +215,25 @@ through the latest 30 records by default. Play or scrub the timeline and filter 
 The Traditional Chinese dashboard ranks total views, views gained per day across two observations,
 or the difference between consecutive daily rates across three observations. Missing counts stay
 unranked. The HTML contains the sampled titles, IDs and view history. Review it before sharing.
+
+## Creator research and persistent watchlist
+
+```bash
+uv run tubescout studio @mychannel @rival1 @rival2 --limit 30 --json
+uv run tubescout watch add @mychannel @rival1 @rival2
+uv run tubescout watch list
+uv run tubescout watch run --limit 30
+uv run tubescout watch remove @rival2
+```
+
+The first channel is the owner. Up to five rivals may follow. Both commands support JSON and
+Traditional Chinese text. Each manual run saves snapshots to the configured SQLite database.
+Removing a target preserves history. Partial failures return exit code 1 with successful updates.
+Owner failure skips the comparative report. MCP exposes `creator_studio` and `channel_watchlist`.
+
+Shorts and long videos are analyzed separately. ISO weekday rankings require two dated samples
+per eligible day. Compare median views with and without digits, question marks and repeated
+title terms. Topic gaps are words or Chinese 2–4 character fragments absent from the owner's
+sample and present on a rival video reaching twice its format median (positive median, at least
+three observed counts). Sampled titles cannot establish full topic coverage. Lifetime views
+are affected by video age and do not establish a causal advantage for a title or weekday.

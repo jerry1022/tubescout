@@ -209,3 +209,23 @@ uv run tubescout replay @handle --limit 60 --json
 開啟 HTML 後可播放、拖曳時間軸、篩選影片類型。總觀看顯示當期樣本，日均增量需要兩次觀測，
 加速榜需要三次。若日均增量由 100 增至 350，加速榜就顯示 +250。缺少資料不補零。
 資料完全來自本機，如需分享 HTML，請注意檔案內含這段期間的影片標題、ID 與觀看紀錄。
+
+## 選題研究與多頻道追蹤
+
+```bash
+uv run tubescout studio @mychannel @rival1 @rival2 --limit 30
+uv run tubescout watch add @mychannel @rival1 @rival2
+uv run tubescout watch list
+uv run tubescout watch run --limit 30
+uv run tubescout watch remove @rival2
+```
+
+第一個頻道為主頻道，可另加五個競品。可只分析自己。兩個命令皆支援 `--json`。
+追蹤清單存於快照資料庫，`watch run` 每次手動執行一次，保存快照並產生選題報告。
+移除頻道保留歷史快照。部分更新失敗時仍輸出其他頻道的結果，結束碼為 1。
+主頻道失敗時跳過選題報告。MCP 提供 `creator_studio` 和 `channel_watchlist`。
+
+- Shorts 與長影片分開計算。依公開上架日期統計各星期的觀看中位數，同一星期幾至少兩支才參與排名。
+- 比較有無數字、問號、重複關鍵詞的觀看中位數和樣本數。中文以 2–4 字片段近似，英文統一大小寫。
+- 競品同類至少三筆有效觀看數且中位數大於零，才列出達兩倍中位數且主頻道同類樣本未出現的標題詞，附原片連結。
+- 標題詞可能只代表用字不同。樣本無法證明整個頻道沒做過該主題。累積觀看受片齡等因素影響，不能推斷因果或最佳發片時刻。

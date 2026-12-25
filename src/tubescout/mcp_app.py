@@ -203,5 +203,23 @@ def search_suggest(
     return search_suggest_service(query, lang=lang, region=region).to_dict()
 
 
+@mcp.tool(annotations=READ_ONLY)
+def creator_studio(targets: list[str], limit: int = 30) -> dict[str, Any]:
+    """Analyze title features, ISO weekdays and topics. List the owner before up to five rivals."""
+    from tubescout.studio import studio
+
+    return studio(targets, limit)
+
+
+@mcp.tool(
+    annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=True, idempotentHint=False, openWorldHint=True)
+)
+def channel_watchlist(action: str, targets: list[str] | None = None, limit: int = 12) -> dict[str, Any]:
+    """Add/remove targets, list saved channels or run once to save snapshots. First channel is the owner."""
+    from tubescout.watch import watch
+
+    return watch(action, targets, limit)
+
+
 def run_stdio() -> None:
     mcp.run(transport="stdio")
