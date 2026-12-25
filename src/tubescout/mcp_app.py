@@ -204,11 +204,11 @@ def search_suggest(
 
 
 @mcp.tool(annotations=READ_ONLY)
-def creator_studio(targets: list[str], limit: int = 30) -> dict[str, Any]:
-    """Analyze title features, ISO weekdays and topics. List the owner before up to five rivals."""
+def creator_studio(targets: list[str], limit: int = 30, offline: bool = False) -> dict[str, Any]:
+    """Analyze title features, ISO weekdays and topics. Owner first. Offline uses local snapshots."""
     from tubescout.studio import studio
 
-    return studio(targets, limit)
+    return studio(targets, limit, offline=offline)
 
 
 @mcp.tool(

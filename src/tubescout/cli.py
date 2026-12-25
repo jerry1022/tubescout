@@ -445,16 +445,23 @@ def replay(
 def studio(
     targets: list[str] = typer.Argument(..., help="Your channel followed by up to five rivals."),
     limit: int = typer.Option(30, "--limit", min=1, max=30),
+    offline: bool = typer.Option(False, "--offline", help="Use only saved snapshots."),
+    db: str | None = typer.Option(None, "--db", help="SQLite file for --offline."),
+    html: bool = typer.Option(False, "--html", help="Interactive, standalone research board."),
     json_output: bool = typer.Option(False, "--json"),
 ) -> None:
     """Compare title patterns, publishing weekdays and rival topic gaps."""
-    from tubescout.studio import render
+    import sqlite3
+
+    from tubescout.studio import render, render_html
     from tubescout.studio import studio as analyze_channels
 
     try:
-        data = analyze_channels(targets, limit)
-        typer.echo(dumps(data) if json_output else render(data))
-    except (ValueError, EngineError) as exc:
+        if json_output and html:
+            raise ValueError("Choose either --html or --json.")
+        data = analyze_channels(targets, limit, offline=offline, db=db)
+        typer.echo(dumps(data) if json_output else render_html(data) if html else render(data))
+    except (ValueError, EngineError, OSError, sqlite3.Error) as exc:
         _fail(exc)
 
 

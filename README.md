@@ -237,3 +237,17 @@ title terms. Topic gaps are words or Chinese 2–4 character fragments absent fr
 sample and present on a rival video reaching twice its format median (positive median, at least
 three observed counts). Sampled titles cannot establish full topic coverage. Lifetime views
 are affected by video age and do not establish a causal advantage for a title or weekday.
+
+## Interactive studio board
+
+```bash
+uv run tubescout studio @mychannel @rival --html > studio.html
+uv run tubescout studio @mychannel @rival --offline --html > saved.html
+```
+
+Offline mode reads each channel's latest snapshot, reports individual capture times and fails without
+network fallback if any channel is missing. Use --db to choose an existing local database.
+The creator_studio MCP tool accepts offline=true. The Traditional Chinese HTML board groups topic
+clues by source video. Search titles, compare weekdays and title features, shortlist ideas across
+formats and edit notes. Export the text plan before closing the page. Selections are in memory only.
+Review embedded channel and video data before sharing the file.

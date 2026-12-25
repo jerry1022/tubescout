@@ -78,3 +78,40 @@ def test_watch_failure(fake_engine, monkeypatch, tmp_path):
     assert "studio" not in data
     assert data["errors"] == {"@demo": "offline"}
     assert data["updates"][0]["target"] == "@rival"
+
+
+def test_offline_board(tmp_path, monkeypatch):
+    from tubescout.storage import save_snapshot
+    from tubescout.studio import render_html
+
+    db = tmp_path / "studio.db"
+    own = sample_channel()
+    rival = sample_channel(2)
+    rival.shorts[0].title = "夜景 攝影 </script><b>"
+    save_snapshot(own, db)
+    save_snapshot(rival, db)
+    own.shorts[0].title = "剪輯 7 招？"
+    save_snapshot(own, db)
+    before = db.read_bytes()
+    monkeypatch.setattr("tubescout.studio.compare_channels", lambda *_: pytest.fail("network"))
+    data = studio(["@DEMO", rival.channel_id], offline=True, db=str(db))
+    assert data["shorts"]["features"][0]["count"] == 1
+    assert len(data["snapshots"]) == 2
+    assert "</script><b>" not in render_html(data)
+    assert studio(["@demo"], 1, offline=True, db=str(db))["shorts"]["samples"] == 1
+    result = CliRunner().invoke(app, ["studio", "@demo", "@rival", "--offline", "--html", "--db", str(db)])
+    assert result.exit_code == 0 and "選題工作室" in result.stdout
+    assert db.read_bytes() == before
+
+
+def test_offline_missing_snapshot(tmp_path):
+    from tubescout.storage import save_snapshot
+
+    db = tmp_path / "missing.db"
+    with pytest.raises(ValueError, match="database"):
+        studio(["@demo"], offline=True, db=str(db))
+    assert not db.exists()
+    save_snapshot(sample_channel(), db)
+    with pytest.raises(ValueError, match="@rival"):
+        studio(["@demo", "@rival"], offline=True, db=str(db))
+    assert CliRunner().invoke(app, ["studio", "@demo", "--html", "--json"]).exit_code == 1

@@ -107,6 +107,8 @@ def test_mcp_tool_registration_and_execution(
             assert not attacker_db.exists()
 
             snap = await client.call_tool("snapshot_channel", {"target": "@demo"})
+            cached = await client.call_tool("creator_studio", {"targets": ["@demo"], "offline": True})
+            assert "@demo" in cached.data["snapshots"]
             assert snap.data["snapshot_id"] == 1
             assert (tmp_path / "mcp.db").exists()
 

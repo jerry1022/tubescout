@@ -229,3 +229,16 @@ uv run tubescout watch remove @rival2
 - 比較有無數字、問號、重複關鍵詞的觀看中位數和樣本數。中文以 2–4 字片段近似，英文統一大小寫。
 - 競品同類至少三筆有效觀看數且中位數大於零，才列出達兩倍中位數且主頻道同類樣本未出現的標題詞，附原片連結。
 - 標題詞可能只代表用字不同。樣本無法證明整個頻道沒做過該主題。累積觀看受片齡等因素影響，不能推斷因果或最佳發片時刻。
+
+## 互動選題工作室
+
+```bash
+# 直接抓公開資料，或使用既有的 snapshot / watch run 紀錄
+uv run tubescout studio @mychannel @rival --html > studio.html
+uv run tubescout studio @mychannel @rival --offline --html > saved.html
+```
+
+離線模式只讀取各頻道最新快照，缺少資料時直接提示，不連網。可用 `--db` 指定既有資料庫。
+各頻道擷取時間可能不同，請展開「快照時間」核對。MCP 的 creator_studio 也支援 offline=true。
+HTML 內可搜尋競品標題詞、比較星期與標題特徵，跨格式收藏題目並改寫構想。
+收藏內容僅保留在目前頁面，關閉前請匯出文字企劃清單。分享報表前請留意其中的頻道和影片資料。

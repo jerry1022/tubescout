@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TubeScout · 選題工作室</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f5f5ef;color:#1a302c;font:15px/1.6 system-ui;font-variant-numeric:tabular-nums}
+main{max-width:1120px;margin:auto;padding:34px 4vw}header,nav,.row,.chips,.bars{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header{justify-content:space-between;border-bottom:1px solid #ced8cf;padding-bottom:20px}
+strong{letter-spacing:2px;font-size:17px}strong:before{content:"▶";padding:6px 9px;background:#b7ed74;border-radius:10px;margin-right:10px}
+h1{font-size:clamp(28px,4vw,44px);margin:26px 0 2px;line-height:1.3}h2{font-size:18px;margin:0 0 12px}
+small,p,footer,summary{color:#53685f}p{margin:5px 0 12px}small{font-size:13px}summary{cursor:pointer}
+button,input{font:inherit;border-radius:9px;border:1px solid #d8dfd6;padding:8px 14px;background:#fff;color:inherit;min-width:0}
+button{cursor:pointer;font-weight:600}button:hover{border-color:#197555}
+button[aria-pressed=true],#export{background:#153e33;color:white}button:disabled{opacity:.5;cursor:default}
+nav{margin:22px 0}nav input{margin-left:auto}section{background:white;border:1px solid #e0e5db;border-radius:18px;padding:22px;min-width:0}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px}
+#week{display:grid;grid-template-columns:repeat(7,1fr);text-align:center;gap:5px}
+.day{display:flex;flex-direction:column;justify-content:end;gap:5px;font-size:13px}
+.day i{background:#97d9ba;border-radius:6px 6px 0 0;width:75%;margin:auto auto 0}
+.day.best i{background:#147351}.day small{font-size:11px}
+.row{border-top:1px solid #e7ece6;padding:16px 0}.row:last-child{padding-bottom:0}
+.row div{flex:1;min-width:130px;overflow-wrap:anywhere}.row b{font-size:19px}
+em{color:#126345;background:#e1f6d7;border-radius:8px;font-weight:700;font-style:normal;padding:6px 10px}
+.chips{gap:6px;margin:5px 0}.chips span{padding:2px 9px;background:#eff2ed;border-radius:5px}
+.bars{gap:4px;flex-wrap:nowrap;margin:6px 0}.bars i{height:7px;border-radius:5px;background:#137451}
+.bars i+ i{background:#bfcac4}#features details{margin-top:14px}.feature{margin-top:12px}.feature small{display:block}
+a{color:#14644e}footer{padding:16px 0;font-size:13px}#plan{margin-top:16px;background:#e9f5d9}
+#plan input{flex:1;width:100%}#plan div{margin-bottom:8px}button:focus-visible{outline:3px solid #7bba55}
+@media(max-width:800px){.grid{grid-template-columns:1fr}main{padding:20px 4vw}section{padding:15px}nav input{margin:0;flex:1}#week{gap:1px}.day{font-size:11px}}
+</style>
+<main>
+<header><strong>TubeScout</strong><button id="export" disabled>匯出企劃清單</button></header>
+<h1>選題工作室</h1><p id="scope"></p><details id="sources" hidden><summary>快照時間</summary></details>
+<nav><button id="shorts">Shorts</button><button id="long_form">長影片</button><input type="search" aria-label="搜尋競品題目" placeholder="搜尋競品題目或頻道"></nav>
+<div class="grid"><section><h2>發片日表現</h2><p id="best"></p><div id="week"></div></section>
+<section><h2>標題特徵</h2><small>觀看中位數 · 綠色為有此特徵，灰色為無，括號內為支數</small><div id="features"></div></section></div>
+<section><h2 id="count"></h2><small>同類觀看中位數的 2 倍以上 · 已按來源影片合併相同線索</small><div id="ideas"></div></section>
+<section id="plan" hidden><h2>我的企劃清單</h2><small>可改寫為自己的拍攝構想。關閉頁面前記得匯出。</small><div id="notes"></div></section>
+<footer>星期排名至少需要兩支有觀看數的影片。柱高依各日觀看中位數縮放。累積觀看未校正片齡，不能推論因果。標題詞只代表這批樣本。</footer></main>
+<script id="data" type="application/json">STUDIO_DATA</script>
+<script>
+const $=id=>document.getElementById(id), data=JSON.parse($('data').textContent), saved=new Map();
+const formats={shorts:'Shorts',long_form:'長影片'}, days='一二三四五六日';
+let kind='shorts';
+function add(parent,tag,text,cls){
+ const el=document.createElement(tag);
+ if(text!=null)el.textContent=text;
+ if(cls)el.className=cls;
+ parent.append(el);return el;
+}
+const number=n=>n==null?'—':n.toLocaleString('zh-TW');
+const compact=new Intl.NumberFormat('zh-TW',{notation:'compact',maximumFractionDigits:1});
+if(data.snapshots){
+ $('sources').hidden=false;
+ for(const [channel,time] of Object.entries(data.snapshots))add($('sources'),'p',channel+' · '+time);
+}
+function draw(){
+ const d=data[kind];
+ for(const key in formats)$(key).setAttribute('aria-pressed',String(key===kind));
+ $('scope').textContent=data.channel+'　/　'+d.samples+' 支有觀看數　·　競品 '+(data.rivals.join('、')||'未指定');
+ $('week').replaceChildren();
+ const peak=Math.max(1,...d.weekdays.map(r=>r.median));
+ $('best').textContent=d.best_day?'符合樣本門檻的最高中位數 · 週'+days[d.best_day-1]:'同一星期幾的樣本不足';
+ for(let i=1;i<=7;i++){
+  const row=d.weekdays.find(r=>r.iso_day===i), col=add($('week'),'div',null,'day'+(i===d.best_day?' best':''));
+  const bar=add(col,'i');bar.style.height=(row?95*row.median/peak:0)+'px';
+  add(col,'b','週'+days[i-1]);add(col,'span',row?compact.format(row.median):'—');
+  add(col,'small',(row?.count||0)+' 支');col.title=number(row?.median);
+ }
+ $('features').replaceChildren();
+ const all=[...d.features,...d.keywords];
+ let parent=$("features");
+ for(const [index,r] of all.entries()){
+  if(index===3){parent=add(parent,"details");add(parent,"summary","查看其餘 "+(all.length-3)+" 個標題詞")}
+  const block=add(parent,'div',null,'feature');
+  add(block,'b',r.label==='number'?'含數字':r.label==='question'?'含問號':r.label);
+  const bars=add(block,'div',null,'bars'), total=(r.median||0)+(r.other_median||0)||1;
+  for(const n of [r.median,r.other_median])add(bars,'i').style.width=98*(n||0)/total+'%';
+  add(block,'small',number(r.median)+' ('+r.count+')　／　'+number(r.other_median)+' ('+r.other_count+')');
+ }
+ drawIdeas();
+}
+function drawIdeas(){
+ const groups=new Map(),query=document.querySelector('input[type=search]').value.trim().toLowerCase();
+ for(const g of data[kind].gaps){
+  const ex=g.example,key=JSON.stringify([kind,ex.channel,ex.url,ex.title]);
+  if(!groups.has(key))groups.set(key,{ex,terms:[]});
+  groups.get(key).terms.push(g.term);
+ }
+ $('ideas').replaceChildren();let count=0;
+ for(const [key,{ex,terms}] of groups){
+  if(![ex.channel,ex.title,...terms].join(' ').toLowerCase().includes(query))continue;
+  count++;
+  const row=add($('ideas'),'div',null,'row');add(row,'em',ex.multiple+'×');
+  const main=add(row,'div');add(main,'b',ex.title);const chips=add(main,'div',null,'chips');
+  for(const term of terms)add(chips,'span',term);
+  add(main,'small',ex.channel+'　');
+  let link='';
+  if(/^https:\/\/www\.youtube\.com\/(watch\?v=|shorts\/)[a-zA-Z0-9_-]{11}$/.test(ex.url)){
+   link=ex.url;const a=add(main,'a','查看原片 ↗');a.href=link;a.target='_blank';a.rel='noopener noreferrer';
+  }
+  const button=add(row,'button',saved.has(key)?'移除':'＋ 收藏');
+  button.onclick=()=>{
+   if(saved.has(key))saved.delete(key);
+   else saved.set(key,{note:terms.join('、'),format:formats[kind],ex,link});
+   drawNotes();drawIdeas();
+  };
+ }
+ $('count').textContent='競品選題線索 · '+count;
+ if(!count)add($('ideas'),'p',query?'沒有符合搜尋的題目。':'沒有符合條件的線索，或競品樣本不足。');
+}
+function drawNotes(){
+ $('plan').hidden=!saved.size;$('export').disabled=!saved.size;
+ $('export').textContent='匯出企劃清單 ('+saved.size+')';$('notes').replaceChildren();
+ for(const [key,item] of saved){
+  const line=add($('notes'),'div',null,'row');add(line,'b',item.format);
+  const input=add(line,'input');input.value=item.note;input.setAttribute('aria-label','拍攝構想');
+  input.oninput=()=>item.note=input.value;
+  add(line,'button','刪除').onclick=()=>{saved.delete(key);drawNotes();drawIdeas()};
+ }
+}
+$('export').onclick=()=>{
+ const text=Array.from(saved.values(),v=>'□ '+v.format+' · '+v.note+'\n參考：'+v.ex.channel+' · '+v.ex.title+' ('+v.ex.multiple+'×) '+v.link).join('\n\n');
+ const link=document.createElement('a');link.href=URL.createObjectURL(new Blob([text],{type:'text/plain;charset=utf-8'}));
+ link.download='tubescout-plan.txt';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000);
+};
+for(const key in formats)$(key).onclick=()=>{kind=key;draw()};
+document.querySelector('input[type=search]').oninput=drawIdeas;drawNotes();draw();
+</script></html>

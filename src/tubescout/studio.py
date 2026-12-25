@@ -2,15 +2,20 @@
 
 from __future__ import annotations
 
+import json
 import re
+import sqlite3
 import unicodedata
 from collections import defaultdict
+from contextlib import closing
+from pathlib import Path
 from statistics import median
 from typing import Any
 
 from tubescout.analytics import parse_upload_date
 from tubescout.models import ChannelStats, VideoMetrics
 from tubescout.service import channel_stats, compare_channels
+from tubescout.storage import channel_from_payload, resolve_db_path
 from tubescout.validate import validate_youtube_target
 
 STOP = set(
@@ -135,10 +140,51 @@ def channel_key(target: str) -> str:
     raise ValueError("Use channel handles or UC IDs.")
 
 
-def studio(targets: list[str], limit: int = 30) -> dict[str, Any]:
+def saved_channels(keys: list[str], limit: int, db: str | None) -> tuple[list[ChannelStats], dict[str, str]]:
+    path = resolve_db_path(db)
+    if not path.is_file():
+        raise ValueError("No saved database. Run snapshot or watch run first.")
+    channels = []
+    times = {}
+    with closing(sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True)) as conn:
+        conn.execute("BEGIN")
+        for key in keys:
+            if key.startswith("@"):
+                row = conn.execute(
+                    """SELECT captured_at,payload_json FROM channel_snapshots
+                     WHERE channel_handle=? COLLATE NOCASE ORDER BY captured_at DESC,id DESC LIMIT 1""",
+                    (key,),
+                ).fetchone()
+            else:
+                row = conn.execute(
+                    """SELECT captured_at,payload_json FROM channel_snapshots
+                     WHERE channel_id=? ORDER BY captured_at DESC,id DESC LIMIT 1""",
+                    (key,),
+                ).fetchone()
+            if row is None:
+                raise ValueError(f"No snapshot for {key}. Save one before using --offline.")
+            payload = json.loads(row[1])
+            for kind in ("shorts", "long_form"):
+                payload[kind] = (payload.get(kind) or [])[:limit]
+            channels.append(channel_from_payload(payload))
+            times[key] = row[0]
+    return channels, times
+
+
+def render_html(data: dict[str, Any]) -> str:
+    payload = json.dumps(data, ensure_ascii=False, allow_nan=False).replace("<", r"\u003c")
+    return Path(__file__).with_name("studio.html").read_text(encoding="utf-8").replace("STUDIO_DATA", payload)
+
+
+def studio(targets: list[str], limit: int = 30, *, offline: bool = False, db: str | None = None) -> dict[str, Any]:
     if not 1 <= len(targets) <= 6 or not 1 <= limit <= 30:
         raise ValueError("Use 1–6 channels and a limit of 1–30.")
     keys = list(dict.fromkeys(channel_key(t) for t in targets))
+    if offline:
+        channels, times = saved_channels(keys, limit, db)
+        return {**analyze(channels[0], channels[1:]), "snapshots": times}
+    if db is not None:
+        raise ValueError("Use --db with --offline.")
     channels = compare_channels(keys, limit) if len(keys) > 1 else [channel_stats(keys[0], limit)]
     return analyze(channels[0], channels[1:])
 
@@ -149,6 +195,8 @@ def render(data: dict[str, Any]) -> str:
         "競品：" + ("、".join(data["rivals"]) or "未指定"),
         "依樣本累積觀看數比較，未校正影片上架天數。星期排名僅供參考。",
     ]
+    for key, timestamp in data.get("snapshots", {}).items():
+        lines.append(f"- {key} 快照：{timestamp}")
     for kind, name in [("shorts", "Shorts"), ("long_form", "長影片")]:
         group = data[kind]
         lines.append(f"\n## {name} · {group['samples']} 支有觀看數")
