@@ -161,8 +161,42 @@ class YoutubeEngine:
         self._urlopen_injected = urlopen is not None
         self._urlopen = urlopen or urllib.request.urlopen
 
+    def _official_channel(self, parsed, limit):
+        match = {"id": parsed.channel_id} if parsed.channel_id else {"forHandle": parsed.handle}
+        if not any(match.values()):
+            raise EngineError("Official mode requires a handle or channel ID")
+        data = self._api_get("channels", {"part": "snippet,statistics,contentDetails", **match})
+        if not data.get("items"):
+            raise EngineError("Channel not found")
+        item = data["items"][0]
+        meta = item["snippet"]
+        stats = item.get("statistics", {})
+        playlist = item["contentDetails"]["relatedPlaylists"]["uploads"]
+        page = self._api_get("playlistItems", {
+            "part": "contentDetails", "playlistId": playlist, "maxResults": str(min(50, limit * 2))
+        })
+        ids = [entry["contentDetails"]["videoId"] for entry in page.get("items", [])]
+        details = self._lookup_api_stats(ids)
+        if ids and not details:
+            raise EngineError("Upload statistics unavailable")
+        channel = ChannelStats(
+            item["id"], meta["title"], parsed.handle or _normalize_handle(meta.get("customUrl")),
+            "https://www.youtube.com/channel/" + item["id"],
+            None if stats.get("hiddenSubscriberCount") else _safe_int(stats.get("subscriberCount")),
+            meta.get("description"),
+        )
+        for vid, row in details.items():
+            short = 0 < (row.get("duration_seconds") or 0) <= 60
+            group = channel.shorts if short else channel.long_form
+            if len(group) < limit:
+                group.append(VideoMetrics(video_id=vid, url=f"https://www.youtube.com/watch?v={vid}",
+                                          content_type="short" if short else "long", **row))
+        return enrich_channel_stats(channel)
+
     def fetch_channel(self, target: str, limit: int = 12) -> ChannelStats:
         parsed = validate_youtube_target(target)
+        if os.getenv("TUBESCOUT_SOURCE") == "official":
+            return self._official_channel(parsed, _clamp_limit(limit))
         channel_url = self._resolve_channel_url(parsed)
         limit = _clamp_limit(limit)
 

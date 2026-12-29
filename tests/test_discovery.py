@@ -109,3 +109,48 @@ def test_pwa(tmp_path):
             assert client.get("/" + asset).status_code == 200
         assert client.post("/api/v1/refresh").status_code == 403
         assert client.get("/api/v1/summary?channel=@demo").json()["network"]["nodes"]
+
+
+def test_archive(tmp_path):
+    import gzip
+    import sqlite3
+
+    import pytest
+
+    from tubescout.maintenance import maintain
+
+    db = tmp_path / "db"
+    for _ in range(2):
+        save_snapshot(sample_channel(), db)
+    with connect(db) as con:
+        con.execute("UPDATE channel_snapshots SET captured_at='2000-01-01'")
+    out = tmp_path / "db.gz"
+    assert maintain(db=db)["eligible"] == 1
+    assert maintain(90, out, True, db)["deleted"] == 1
+    with pytest.raises(FileExistsError):
+        maintain(90, out, True, db)
+    copy = tmp_path / "copy"
+    copy.write_bytes(gzip.decompress(out.read_bytes()))
+    with sqlite3.connect(copy) as reader:
+        assert reader.execute("SELECT count(*) FROM video_snapshots").fetchone()[0] == 12
+    with connect(db) as reader:
+        assert reader.execute("SELECT count(*) FROM video_snapshots").fetchone()[0] == 6
+
+
+def test_official(monkeypatch):
+    from tubescout.engine import YoutubeEngine
+
+    monkeypatch.setenv("TUBESCOUT_SOURCE", "official")
+    engine = YoutubeEngine(api_key="demo")
+    data = {
+        "channels": {"id": "x", "snippet": {"title": "X"}, "contentDetails": {"relatedPlaylists": {"uploads": "u"}}},
+        "playlistItems": {"contentDetails": {"videoId": "xyz"}},
+        "videos": {
+            "id": "xyz",
+            "snippet": {"title": "Y", "publishedAt": "2026-01-01T00:00:00Z"},
+            "contentDetails": {"duration": "PT30S"},
+        },
+    }
+    monkeypatch.setattr(engine, "_api_get", lambda k, p: {"items": [data[k]]})
+    result = engine.fetch_channel("@demo")
+    assert result.shorts[0].published_at and result.subscriber_count is None

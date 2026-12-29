@@ -319,3 +319,9 @@ Run `tubescout universe @demo @rival --html map.html`. Larger circles mean more 
 ### Research app
 
 Open /app on the local dashboard for the installable Chinese, English and Japanese workspace. Only the shell is available offline. The original dashboard and raw research fields retain their original languages. Run a single server process per database. Pending jobs resume on startup with up to three attempts per channel. GET /api/v1/{summary,topics,discovery,network} accepts repeated channel parameters or defaults to the watchlist. GET /api/v1/jobs lists jobs. POST /api/v1/refresh queues the watchlist. POST /api/v1/research accepts channel, idea, query and video parameters. Both POST routes require the exact local HTTP Origin and X-TubeScout header set to 1. Queries and selected videos request public data. The research_batch MCP tool combines these analyses.
+
+### Distribution and storage
+
+Set YOUTUBE_API_KEY and TUBESCOUT_SOURCE=official for Data API channel snapshots. Supply a handle or ID. The first page covers up to 50 uploads. Durations up to 60 seconds serve as a Shorts proxy because the API does not expose the tab classification. SQLite uses WAL on local disk. Run `tubescout maintain --days 180` for a preview, add `--archive backup.db.gz` for a verified copy and specify `--apply` to expire snapshots while keeping the newest per channel. Protect backups as private files. Restore by decompressing into a new path with the server stopped.
+
+Release tags publish a versioned GHCR image after GitHub assets. For PyPI, configure Trusted Publishing for jerry1022/tubescout, workflow pypi.yml, environment pypi. Dispatch the PyPI workflow on the release tag after verifying ownership.

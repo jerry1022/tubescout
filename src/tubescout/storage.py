@@ -36,6 +36,7 @@ def connect(path: Path) -> sqlite3.Connection:
     ensure_db_file(path)
     connection = sqlite3.connect(path)
     connection.row_factory = sqlite3.Row
+    connection.execute("PRAGMA journal_mode=WAL")
     connection.execute("PRAGMA foreign_keys = ON")
     _init_schema(connection)
     return connection
@@ -53,6 +54,7 @@ def _init_schema(connection: sqlite3.Connection) -> None:
             captured_at TEXT NOT NULL,
             payload_json TEXT NOT NULL
         );
+        CREATE INDEX IF NOT EXISTS idx_handle_time ON channel_snapshots(channel_handle COLLATE NOCASE,captured_at);
         CREATE INDEX IF NOT EXISTS idx_channel_snapshots_channel_time
             ON channel_snapshots(channel_id, captured_at);
         CREATE TABLE IF NOT EXISTS video_snapshots (
@@ -69,6 +71,7 @@ def _init_schema(connection: sqlite3.Connection) -> None:
             url TEXT,
             FOREIGN KEY(snapshot_id) REFERENCES channel_snapshots(id)
         );
+        CREATE INDEX IF NOT EXISTS idx_vid_time ON video_snapshots(video_id,snapshot_id);
         CREATE INDEX IF NOT EXISTS idx_video_snapshots_snapshot
             ON video_snapshots(snapshot_id, video_id);
         """

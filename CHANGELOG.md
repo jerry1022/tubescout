@@ -2,6 +2,10 @@
 
 All notable changes to TubeScout are documented in this file.
 
+## [1.6.0] - 2026-12-29
+
+- Add official channel imports, verified retention backups and package publishing workflows
+
 ## [1.5.0] - 2026-12-29
 
 - Ship a trilingual installable dashboard, research API, durable jobs and batch MCP

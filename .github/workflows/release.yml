@@ -45,3 +45,24 @@ jobs:
           cd dist
           sha256sum -c SHA256SUMS.txt
           gh release create "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" --verify-tag --generate-notes *.whl *.tar.gz SHA256SUMS.txt
+  container:
+    needs: publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Verify and publish versioned image
+        run: |
+          image="ghcr.io/$GITHUB_REPOSITORY:$GITHUB_REF_NAME"
+          docker build -t "$image" .
+          docker run --rm "$image" --version | grep -F "${GITHUB_REF_NAME#v}"
+          docker push "$image"

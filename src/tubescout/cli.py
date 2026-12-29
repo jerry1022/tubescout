@@ -688,3 +688,16 @@ def universe(targets: list[str], query: str | None = None, video: list[str] | No
         typer.echo(dumps(result))
     except (ValueError, RuntimeError, OSError) as exc:
         _fail(exc)
+
+
+@app.command()
+def maintain(days: int = 180, archive: str | None = None, apply: bool = False, db: str | None = None):
+    """Preview expiry. --archive saves a gzip DB. --apply requires a verified archive."""
+    import sqlite3
+
+    from tubescout.maintenance import maintain as run
+
+    try:
+        typer.echo(dumps(run(days, archive, apply, db)))
+    except (ValueError, OSError, sqlite3.Error) as exc:
+        _fail(exc)
