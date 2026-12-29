@@ -65,3 +65,12 @@ def test_pinned_notification(monkeypatch):
     deliver("discord", "hi")
     assert requests[0][0] == "api.telegram.org"
     assert requests[1][1]["allowed_mentions"]["parse"] == []
+
+
+def test_web_export(tmp_path):
+    db = tmp_path / "history.db"
+    history(db)
+    watch("add", ["@demo"], db=db)
+    with TestClient(application(db), base_url="http://localhost") as client:
+        assert client.get("/api/xlsx").content.startswith(b"PK")
+        assert b"view_count" in client.get("/api/csv").content

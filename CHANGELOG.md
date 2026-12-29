@@ -2,6 +2,10 @@
 
 All notable changes to TubeScout are documented in this file.
 
+## [1.0.0] - 2026-12-29
+
+- Export multi-channel reports as CSV or five-sheet Excel workbooks. Includes the dashboard, monitoring, thumbnail and creator tools introduced since 0.5.0, plus automated GitHub releases.
+
 ## [0.9.0] - 2026-12-29
 
 - Launch a local dashboard, run scheduled watchlist updates and opt into Telegram or Discord notifications. Includes Docker Compose.

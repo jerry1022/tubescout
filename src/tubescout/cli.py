@@ -610,3 +610,29 @@ def monitor(
                 raise typer.Exit(1)
     except (ValueError, OSError, sqlite3.Error) as exc:
         _fail(exc)
+
+
+@app.command()
+def export(
+    targets: list[str] = typer.Argument(...),
+    output: str = typer.Option(..., "--output", "-o", help="New .csv or .xlsx file."),
+    db: str | None = typer.Option(None, "--db"),
+) -> None:
+    """Export an offline radar report. Existing files are never replaced."""
+    import sqlite3
+    from pathlib import Path
+
+    from tubescout.exports import export as build_report
+    from tubescout.radar import radar as scan
+
+    try:
+        result = scan(targets, db=db)
+        if not result["channels"]:
+            raise ValueError(str(result["errors"]))
+        payload = build_report(result, Path(output).suffix.lower()[1:])
+        with Path(output).open("xb") as stream:
+            stream.write(payload)
+        for key, reason in result["errors"].items():
+            typer.echo(f"{key}: {reason}", err=True)
+    except (ValueError, OSError, sqlite3.Error) as exc:
+        _fail(exc)

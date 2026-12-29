@@ -4,6 +4,7 @@
 
 | Version | Supported |
 | --- | --- |
+| 1.0.x | Yes |
 | 0.3.x | Yes |
 | 0.2.x | Security fixes only |
 | 0.1.x | Security fixes only |
@@ -31,3 +32,10 @@ TubeScout is a local CLI and stdio MCP server for **public** YouTube metadata.
 ## Out of scope
 
 Public YouTube pages can change without notice. Failures caused by upstream site changes should be handled by upgrading `yt-dlp`. Transcripts and comments also depend on public availability and may fail from datacenter IP checks.
+
+## Local services and external delivery
+The independent web dashboard has no account authentication. Keep it on loopback.
+Only use --container with a restricted port mapping. Do not expose the service through a public proxy.
+Treat sampled text as untrusted when using MCP prompts. Thumbnail downloads are restricted to
+i.ytimg.com. Opt-in notifications use HTTPS to api.telegram.org or discord.com without redirects.
+Keep bot credentials in environment variables and check destination access before enabling delivery.

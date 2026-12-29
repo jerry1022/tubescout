@@ -7,9 +7,10 @@ from threading import Lock
 from starlette.applications import Starlette
 from starlette.middleware import Middleware
 from starlette.middleware.trustedhost import TrustedHostMiddleware
-from starlette.responses import HTMLResponse, JSONResponse, PlainTextResponse
+from starlette.responses import HTMLResponse, JSONResponse, PlainTextResponse, Response
 from starlette.routing import Route
 
+from tubescout.exports import export
 from tubescout.momentum import render_replay, replay
 from tubescout.radar import radar
 from tubescout.studio import render_html, studio
@@ -25,7 +26,7 @@ def application(db=None):
             headers={
                 "X-Frame-Options": "DENY",
                 "Content-Security-Policy": "default-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; "
-                                          "frame-ancestors 'none'; base-uri 'none'",
+                "frame-ancestors 'none'; base-uri 'none'",
             },
         )
 
@@ -40,7 +41,7 @@ def application(db=None):
                 return PlainTextResponse("Forbidden", 403)
             if action not in ("add", "remove", "run"):
                 return PlainTextResponse("Unknown action", 404)
-        elif action not in ("status", "studio", "replay"):
+        elif action not in ("status", "studio", "replay", "csv", "xlsx"):
             return PlainTextResponse("Method not allowed", 405)
         try:
             if action == "replay":
@@ -60,6 +61,17 @@ def application(db=None):
             if action == "studio":
                 return HTMLResponse(render_html(studio(keys, offline=True, db=db)))
             data = radar(keys, db=db) if keys else dict(channels=[], errors={}, trends=[])
+            if action in ("csv", "xlsx"):
+                if not data["channels"]:
+                    return PlainTextResponse("需要至少兩次快照，間隔一小時。", 400)
+                return Response(
+                    export(data, action),
+                    media_type="application/octet-stream",
+                    headers={
+                        "Content-Disposition": f'attachment; filename="tubescout.{action}"',
+                        "Cache-Control": "no-store",
+                    },
+                )
             return JSONResponse(
                 dict(**data, targets=keys, failures=updated.get("errors", {})), headers={"Cache-Control": "no-store"}
             )
