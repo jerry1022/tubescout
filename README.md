@@ -265,3 +265,13 @@ Use `tubescout radar @owner @rival --floor 100` or MCP batch_radar to compare ch
 A breakout requires twice the previous daily gain and at least the floor. A revival follows a drop of at
 least half from an earlier high. Coverage is the percentage of current videos with comparable counts.
 Engagement is the median of (likes + comments) / views. First seen means new to the sampled history.
+
+## Opportunity radar
+`tubescout ideas @owner @rival --video VIDEO_ID --query photography` returns evidence and scores.
+Pass up to five --video examples. --offline uses only saved channels and excludes online examples.
+Scores add up to 40 points for relative views, 15 for repeated terms, 15 for rising sampled terms,
+20 for viewer questions and 10 for suggestion matches. Missing evidence earns zero. Hook analysis
+uses captions starting before second three, including whole overlapping segments. Sentiment uses
+simple English and Chinese markers, not a trained classifier. The MCP creator_brief prompt lets
+your client model generate plans. --prompt prints that input without contacting an AI provider.
+Review the sampled comments and titles before sharing them with an external model.

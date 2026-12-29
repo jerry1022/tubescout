@@ -530,3 +530,24 @@ def radar(
         typer.echo(dumps(scan(targets, floor, db)))
     except (ValueError, OSError, sqlite3.Error) as exc:
         _fail(exc)
+
+
+@app.command("ideas")
+def idea_research(
+    targets: list[str] = typer.Argument(...),
+    video: list[str] | None = typer.Option(None, "--video"),
+    query: str | None = typer.Option(None, "--query"),
+    offline: bool = typer.Option(False, "--offline"),
+    db: str | None = typer.Option(None, "--db"),
+    prompt: bool = typer.Option(False, "--prompt"),
+) -> None:
+    """Rank topic gaps and analyze captions and feedback for an AI production brief."""
+    import sqlite3
+
+    from tubescout.creative import brief, research
+
+    try:
+        data = research(targets, video, query, offline, db)
+        typer.echo(brief(data) if prompt else dumps(data))
+    except (EngineError, ValueError, OSError, sqlite3.Error) as exc:
+        _fail(exc)
