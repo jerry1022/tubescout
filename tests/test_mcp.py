@@ -24,6 +24,7 @@ def test_mcp_tool_registration_and_execution(
             assert "creator_brief" in {p.name for p in await client.list_prompts()}
             names = {tool.name for tool in tools}
             assert names == {
+                "thumbnail_history",
                 "channel_watchlist",
                 "creator_studio",
                 "batch_radar",

@@ -275,3 +275,10 @@ uses captions starting before second three, including whole overlapping segments
 simple English and Chinese markers, not a trained classifier. The MCP creator_brief prompt lets
 your client model generate plans. --prompt prints that input without contacting an AI provider.
 Review the sampled comments and titles before sharing them with an external model.
+
+## Visual history
+Run `tubescout thumbnails VIDEO_ID` or `tubescout thumbnails @owner --channel --limit 5` after saving a snapshot.
+MCP thumbnail_history has the same modes. Repeat to record changes. Only derived features and a normalized
+pixel hash are saved. The latest twelve distinct consecutive captures are displayed. CDN re-encoding can
+look like an edit. Center edge share is a composition proxy. Bright/dark comparisons use a luminance cutoff
+of 128 and previously sampled views. Radar reports before/during/after rates for observed title edits.

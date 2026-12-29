@@ -551,3 +551,23 @@ def idea_research(
         typer.echo(brief(data) if prompt else dumps(data))
     except (EngineError, ValueError, OSError, sqlite3.Error) as exc:
         _fail(exc)
+
+
+@app.command()
+def thumbnails(
+    target: str,
+    channel: bool = typer.Option(False, "--channel", help="Use video IDs from a saved channel."),
+    limit: int = typer.Option(5, "--limit", min=1, max=15),
+    db: str | None = typer.Option(None, "--db"),
+) -> None:
+    """Analyze one public thumbnail or compare a channel's sampled thumbnails."""
+    import sqlite3
+
+    from PIL import Image
+
+    from tubescout.visuals import capture, portfolio
+
+    try:
+        typer.echo(dumps(portfolio(target, limit, db) if channel else capture(target, db)))
+    except (OSError, ValueError, sqlite3.Error, Image.DecompressionBombError) as exc:
+        _fail(exc)

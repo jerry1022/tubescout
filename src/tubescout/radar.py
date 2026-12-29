@@ -38,7 +38,7 @@ def radar(targets: list[str], floor: int = 100, db=None):
             continue
         videos = []
         changes = []
-        for before, after in zip(frames, frames[1:], strict=False):
+        for index, (before, after) in enumerate(zip(frames, frames[1:], strict=False)):
             for vid, v in after["videos"].items():
                 old = before["videos"].get(vid)
                 if old and old["title"] != v["title"]:
@@ -50,6 +50,9 @@ def radar(targets: list[str], floor: int = 100, db=None):
                             new=v["title"],
                             daily_before=old.get("daily"),
                             daily_during=v.get("daily"),
+                            daily_after=frames[index + 2]["videos"].get(vid, {}).get("daily")
+                            if index + 2 < len(frames)
+                            else None,
                         )
                     )
         for vid, v in frames[-1]["videos"].items():
