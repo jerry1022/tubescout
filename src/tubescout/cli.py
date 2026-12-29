@@ -571,3 +571,42 @@ def thumbnails(
         typer.echo(dumps(portfolio(target, limit, db) if channel else capture(target, db)))
     except (OSError, ValueError, sqlite3.Error, Image.DecompressionBombError) as exc:
         _fail(exc)
+
+
+@app.command()
+def serve(
+    port: int = typer.Option(8787, min=1, max=65535),
+    db: str | None = typer.Option(None, "--db"),
+    container: bool = typer.Option(False, "--container", help="Bind all interfaces inside Docker only."),
+) -> None:
+    """Start the local dashboard on http://127.0.0.1:8787."""
+    import uvicorn
+
+    from tubescout.web import application
+
+    uvicorn.run(application(db), host="0.0.0.0" if container else "127.0.0.1", port=port, proxy_headers=False)  # noqa: S104
+
+
+@app.command()
+def monitor(
+    interval: int = typer.Option(0, "--interval", min=0, help="Seconds between runs, 0 for one run."),
+    ttl: int = typer.Option(3600, "--ttl", min=0),
+    floor: int = typer.Option(100, "--floor", min=1),
+    notify: list[str] | None = typer.Option(None, "--notify"),
+    visual: bool = typer.Option(False, "--visual"),
+    db: str | None = typer.Option(None, "--db"),
+) -> None:
+    """Refresh watchlist, optionally notify Telegram or Discord and repeat."""
+    import sqlite3
+
+    from tubescout.monitor import monitor as run
+
+    if (interval and interval < 300) or set(notify or []) - {"telegram", "discord"}:
+        _fail(ValueError("Use 0 or at least 300 seconds and --notify telegram or discord."))
+    try:
+        for result in run(interval, db=db, notify=notify, ttl=ttl, floor=floor, visual=visual):
+            typer.echo(dumps(result))
+            if not interval and (result["failures"] or result["errors"]):
+                raise typer.Exit(1)
+    except (ValueError, OSError, sqlite3.Error) as exc:
+        _fail(exc)

@@ -1,0 +1,12 @@
+services:
+  dashboard:
+    build: .
+    ports: ["127.0.0.1:8787:8787"]
+    volumes: ["snapshots:/data"]
+  monitor:
+    profiles: ["monitor"]
+    build: .
+    command: ["monitor","--interval","3600"]
+    volumes: ["snapshots:/data"]
+volumes:
+  snapshots:

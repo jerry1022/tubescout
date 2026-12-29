@@ -1,0 +1,76 @@
+<!doctype html><html lang="zh-Hant">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TubeScout · 頻道監控</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;width:min(1100px,93%);color:#18342c;background:#f5f6ef;font:16px/1.5 system-ui;font-variant-numeric:tabular-nums}
+header,nav,form,.row,.chips{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header{margin:28px 0;border-bottom:1px solid #cdd9d2;padding-bottom:20px;justify-content:space-between}
+strong{font-size:22px}strong:before{content:"▶";background:#b5ef75;border-radius:10px;padding:6px 10px;margin-right:12px}
+button,a,input,select{font:inherit;border:1px solid #cdd9d2;border-radius:10px;padding:9px 15px;background:white;color:inherit}
+input{min-width:0;flex:1}a,button{cursor:pointer;text-decoration:none}button:hover,a:hover{border-color:#147654}
+#update{background:#174638;color:white}button:disabled{opacity:.6}h1{font-size:clamp(27px,4vw,44px);margin:0}
+p,small{color:#557064}section{padding:20px;background:white;border-radius:16px;border:1px solid #d6dfd8;margin:16px 0}
+h2{font-size:19px;margin:0 0 12px}.chips{margin-top:14px}.chips button{font-size:14px;background:#eef4e6}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+article{background:#143f36;color:white;border-radius:15px;padding:19px;overflow-wrap:anywhere}
+article small{color:#cddfd9}article b{font-size:32px;display:block;color:#bef784}
+.row{padding:12px 0;border-top:1px solid #e0e7e0;justify-content:space-between}
+.row span{flex:1;min-width:130px;overflow-wrap:anywhere}em{font-style:normal;border-radius:8px;background:#def4ca;padding:5px 10px}
+.neg{background:#ffe0ce}#msg{white-space:pre-line;overflow-wrap:anywhere}
+@media(max-width:690px){.grid{grid-template-columns:1fr}section{padding:12px}form input{flex-basis:100%}}
+</style>
+<header><strong>TubeScout</strong><nav><a href="/api/studio" target="_blank" rel="noopener">選題工作室 ↗</a>
+<button id="update">更新快照</button></nav></header>
+<h1>頻道監控</h1><p>第一個頻道是研究主體。儲存兩次快照後可看成長，三次可看加速，時間點需間隔至少一小時。</p>
+<section><form><input id="key" required aria-label="頻道代號" placeholder="@頻道代號 或 UC ID"><button>加入追蹤</button></form>
+<div class="chips" id="targets"></div><p id="msg" role="status"></p></section>
+<div id="rank" class="grid"></div>
+<section><nav><h2>影片動態</h2><select id="filter" aria-label="狀態"><option value="">全部</option>
+<option value="breakout">爆發</option><option value="revival">二次成長</option><option value="cooling">降溫</option>
+<option value="first_seen">首次出現</option></select></nav><div id="videos"></div></section>
+<section><h2>標題詞趨勢 · 日均增量變化</h2><div class="chips" id="trends"></div></section>
+<section><h2>標題時光機</h2><div id="edits"></div></section>
+<p>依影片日均觀看增量中位數排名。覆蓋率代表有可比較觀看數的影片比例。首次出現不一定是新上架。</p>
+<script>
+const $=id=>document.getElementById(id), phases={breakout:'爆發',revival:'二次成長',cooling:'降溫',tracking:'觀察中',unknown:'缺少資料',steady:'平穩',first_seen:'首次出現'};
+let current;
+const num=n=>n==null?'—':n.toLocaleString('zh-TW');
+function add(parent,tag,text,cls){const el=document.createElement(tag);if(text!=null)el.textContent=text;if(cls)el.className=cls;parent.append(el);return el}
+function draw(data){
+ current=data;
+ for(const id of ['targets','rank','videos','trends','edits'])$(id).replaceChildren();
+ for(const t of data.targets)add($('targets'),'button',t+' ×').onclick=()=>run('remove',t);
+ const videos=[];
+ for(const c of data.channels){
+  const card=add($('rank'),'article');add(card,'span',c.channel);add(card,'b',num(c.median_daily)+' / 日');
+  add(card,'small','覆蓋率 '+c.coverage_pct+'%　互動率 '+(c.engagement_pct==null?'—':num(c.engagement_pct)+'%'));
+  add(card,'p');add(card,'a','回放 ↗').href='/api/replay?channel='+encodeURIComponent(c.channel);
+  add(card,'small','　'+c.at.slice(0,16).replace('T',' ')+' UTC');
+  for(const v of c.videos)videos.push({...v,channel:c.channel});
+  for(const e of [...c.edits].reverse().slice(0,10)){
+   const row=add($('edits'),'div',null,'row');add(row,'small',c.channel+' · '+e.at.slice(0,10));
+   add(row,'span',e.old+' → '+e.new);add(row,'small','前 '+num(e.daily_before)+' / 後 '+num(e.daily_after));
+  }
+ }
+ for(const v of videos.filter(v=>!$('filter').value||$('filter').value===v.phase).sort((a,b)=>(b.daily??-Infinity)-(a.daily??-Infinity))){
+  const row=add($('videos'),'div',null,'row');add(row,'small',v.channel);add(row,'span',v.title);
+  add(row,'em',phases[v.phase],v.phase==='cooling'?'neg':'');add(row,'b',num(v.daily)+' / 日');
+ }
+ for(const t of data.trends)add($('trends'),'em',t.term+' '+(t.change>0?'+':'')+num(t.change),t.change<0?'neg':'');
+ for(const id of ['videos','trends','edits'])if(!$(id).children.length)add($(id),'small','暫無符合條件的資料');
+}
+async function run(action,key){
+ document.querySelectorAll('button').forEach(b=>b.disabled=true);
+ $('msg').textContent='讀取中…';
+ try{
+  const res=await fetch('/api/'+action+(key?'?channel='+encodeURIComponent(key):''),action==='status'?{}:{method:'POST',headers:{'X-TubeScout':'1'}});
+  if(!res.ok)throw Error(await res.text());
+  const data=await res.json();draw(data);$('key').value='';
+  $('msg').textContent=Object.entries({...data.errors,...data.failures}).map(([k,v])=>k+' · '+v).join('\n')||
+   (data.targets.length?'已追蹤 '+data.targets.length+' 個頻道':'請加入第一個頻道');
+ }catch(e){$('msg').textContent=e.message}
+ finally{document.querySelectorAll('button').forEach(b=>b.disabled=false)}
+}
+document.querySelector('form').onsubmit=e=>{e.preventDefault();run('add',$('key').value.trim())};
+$('update').onclick=()=>run('run');$('filter').onchange=()=>{if(current)draw(current)};run('status');
+</script></html>
