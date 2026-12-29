@@ -283,3 +283,11 @@ def research_batch(targets: list[str], idea: str | None = None, videos: list[str
     from tubescout.platform_api import research_batch as batch
 
     return batch(targets, idea, videos, query)
+
+
+@mcp.prompt()
+def daily_intelligence() -> str:
+    """Summarize saved public watchlist observations with the connected model."""
+    from tubescout.digest import briefing, digest
+
+    return briefing(digest())

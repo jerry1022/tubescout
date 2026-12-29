@@ -2,6 +2,10 @@
 
 All notable changes to TubeScout are documented in this file.
 
+## [2.0.0] - 2026-12-29
+
+- Introduce private owner analytics, Studio CTR comparisons and scheduled intelligence briefs
+
 ## [1.6.0] - 2026-12-29
 
 - Add official channel imports, verified retention backups and package publishing workflows

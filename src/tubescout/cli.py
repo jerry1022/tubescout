@@ -701,3 +701,42 @@ def maintain(days: int = 180, archive: str | None = None, apply: bool = False, d
         typer.echo(dumps(run(days, archive, apply, db)))
     except (ValueError, OSError, sqlite3.Error) as exc:
         _fail(exc)
+
+
+@app.command()
+def owner(client: str | None = None, csv: str | None = None, video: str | None = None,
+          start: str | None = None, end: str | None = None):
+    """Private Studio CSV and/or read-only OAuth reports. Never stored in snapshots."""
+    from tubescout.owner import advice, authorize, reports, studio_csv
+
+    try:
+        if not (client or csv) or (client and not (start and end)):
+            raise ValueError("Provide --csv or --client with --start and --end (YYYY-MM-DD)")
+        clicks = studio_csv(csv) if csv else {}
+        data = {}
+        if client:
+            with authorize(client) as session:
+                data = reports(session, start, end, video)
+        typer.echo(dumps(dict(analytics=data, studio_ctr_pct=clicks, experiments=advice(data, clicks))))
+    except (ValueError, OSError) as exc:
+        _fail(exc)
+
+
+@app.command()
+def daily(at: str | None = None, refresh: bool = False, prompt: bool = False, db: str | None = None):
+    """Print once, or stay running with --at HH:MM (UTC). --refresh fetches the watchlist."""
+    from datetime import datetime, timezone
+    from time import sleep
+
+    from tubescout.digest import briefing, delay, digest
+
+    try:
+        while True:
+            if at:
+                sleep(delay(at, datetime.now(timezone.utc)))
+            data = digest(db, refresh)
+            typer.echo(briefing(data) if prompt else dumps(data))
+            if not at:
+                break
+    except (ValueError, OSError) as exc:
+        _fail(exc)

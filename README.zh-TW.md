@@ -268,3 +268,15 @@ uv run tubescout export @mychannel @rival -o report.xlsx
 - 選題分數由相對觀看（40）、重複出現（15）、成長（15）、觀眾提問（20）及搜尋建議（10）組成。缺資料不加分。字幕取前三秒內開始的完整片段，情緒採中英關鍵字規則。可指定最多五個 --video。--prompt 產生企劃提示，MCP 的 creator_brief 由用戶端模型生成企劃。請先確認可分享其中的公開留言。
 - 推播預設關閉。設定環境變數 TUBESCOUT_TELEGRAM_TOKEN、TUBESCOUT_TELEGRAM_CHAT 或 TUBESCOUT_DISCORD_WEBHOOK，明確加入 --notify telegram 或 --notify discord 才會發送。每次最多六筆事件，同一平台、頻道、影片和事件成功送達後冷卻 24 小時。請勿提交憑證。
 - CSV 匯出影片資料。Excel 另有頻道、趨勢、標題變化與缺失資料表。MCP 新工具有 batch_radar、opportunity_radar 及 thumbnail_history。
+
+## 2.0 創作者工作區
+
+執行 `tubescout serve` 後在本機開啟 `/app`，可切換繁中、英文或日文。加入頻道後排程更新，多次快照才能計算增速。安裝到主畫面只會快取介面，分析仍須連回本機。原版首頁、CLI 及部分分析欄位維持原語言。
+
+- `tubescout discovery @demo @rival` 比較增速、互動與發布後 1、6、24、72 小時的實際觀測。缺精確時間不補值。加兩個以上 `--video ID` 可指定對戰。
+- `tubescout heatmap @demo @rival` 顯示最新影片所在週往前八週的題材擴散。日文假名、拉丁文字與漢字只是標題線索，無法代表國別。
+- `tubescout lab @demo --idea "新手攝影"` 比較爆款特徵並產生標題、縮圖及系列草稿。加 `--video ID` 會連線抓字幕找轉折與剪輯段落。先記錄縮圖才有影像特徵。
+- `tubescout universe @demo @rival --html map.html` 匯出互動圖。加 `--query 攝影` 搜尋競爭頻道，加 `--video ID` 比對留言問題與標題供給。
+- `tubescout maintain --days 180` 預覽過期資料。加 `--archive backup.db.gz` 建立完整備份，另加 `--apply` 才會刪除舊快照，每個頻道保留最後一筆。
+- `tubescout daily` 列出追蹤摘要。加 `--at 00:00 --refresh` 會在程序開啟期間每天台灣時間早上八點抓取。MCP 的 daily_intelligence 和 creator_lab 提示可由連接的 AI 生成文字，research_batch 可整批分析。
+- `tubescout owner --csv studio.csv` 僅在本機分析 YouTube Studio 匯出的各影片曝光點閱率百分比。OAuth 需安裝 owner 額外依賴與自備 Google 桌面 OAuth 用戶端，操作見英文說明。請勿分享金鑰或報表。

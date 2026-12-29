@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "tubescout"
-version = "1.6.0"
+version = "2.0.0"
 description = "Zero-key, zero-credit YouTube & Shorts competitor analytics CLI + MCP server"
 readme = "README.md"
 license = "MIT"
@@ -33,6 +33,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+owner = ["google-auth-oauthlib>=1.2,<2"]
 dev = [
   "pytest>=8.0",
   "ruff>=0.6",

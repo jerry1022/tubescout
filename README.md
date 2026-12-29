@@ -325,3 +325,11 @@ Open /app on the local dashboard for the installable Chinese, English and Japane
 Set YOUTUBE_API_KEY and TUBESCOUT_SOURCE=official for Data API channel snapshots. Supply a handle or ID. The first page covers up to 50 uploads. Durations up to 60 seconds serve as a Shorts proxy because the API does not expose the tab classification. SQLite uses WAL on local disk. Run `tubescout maintain --days 180` for a preview, add `--archive backup.db.gz` for a verified copy and specify `--apply` to expire snapshots while keeping the newest per channel. Protect backups as private files. Restore by decompressing into a new path with the server stopped.
 
 Release tags publish a versioned GHCR image after GitHub assets. For PyPI, configure Trusted Publishing for jerry1022/tubescout, workflow pypi.yml, environment pypi. Dispatch the PyPI workflow on the release tag after verifying ownership.
+
+### Owner analytics and daily briefings
+
+For a private CTR comparison use `tubescout owner --csv studio.csv` with the Studio video-level Content and Impressions click-through rate (%) columns. Supply percentages, e.g. 3.2 for 3.2%. CTR comes only from this export. Keep your client file and CSV outside the repository.
+
+Install `pip install '.[owner]'` from source, enable YouTube Analytics API, and create a Desktop OAuth client in Google Cloud. On the owner's computer run `tubescout owner --client /private/client.json --start 2026-01-01 --end 2026-01-31 --video VIDEO_ID`. Consent uses a loopback browser callback and read-only Analytics scope. Omit video for the top 50 by views and channel traffic. A video filter enables retention. The application does not persist tokens or send owner data to MCP. Protect terminal output. Studio date ranges must be aligned manually.
+
+Run `tubescout daily` for a public watchlist briefing, or keep `tubescout daily --at 00:00 --refresh` running for daily UTC updates. Use --prompt for model input or invoke the daily_intelligence MCP prompt on your client. No notifications are sent.
