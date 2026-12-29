@@ -493,6 +493,7 @@ def studio(
 
 @app.command()
 def watch(
+    ttl: int = typer.Option(0, "--ttl", min=0, help="Skip fresh channels for this many seconds."),
     action: str = typer.Argument(..., help="add, remove, list or run"),
     targets: list[str] | None = typer.Argument(None, help="Channels for add or remove."),
     limit: int = typer.Option(12, "--limit", min=1, max=30),
@@ -506,9 +507,26 @@ def watch(
     from tubescout.watch import watch as manage_watch
 
     try:
-        data = manage_watch(action, targets, limit, db)
+        data = manage_watch(action, targets, limit, db, ttl)
         typer.echo(dumps(data) if json_output else render_watch(data))
         if data.get("errors"):
             raise typer.Exit(code=1)
+    except (ValueError, OSError, sqlite3.Error) as exc:
+        _fail(exc)
+
+
+@app.command()
+def radar(
+    targets: list[str] = typer.Argument(...),
+    floor: int = typer.Option(100, "--floor", min=1),
+    db: str | None = typer.Option(None, "--db"),
+) -> None:
+    """Rank saved channels, detect breakouts and compare topic growth (JSON)."""
+    import sqlite3
+
+    from tubescout.radar import radar as scan
+
+    try:
+        typer.echo(dumps(scan(targets, floor, db)))
     except (ValueError, OSError, sqlite3.Error) as exc:
         _fail(exc)

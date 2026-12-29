@@ -257,3 +257,11 @@ The creator_studio MCP tool accepts offline=true. The Traditional Chinese HTML b
 clues by source video. Search titles, compare weekdays and title features, shortlist ideas across
 formats and edit notes. Export the text plan before closing the page. Selections are in memory only.
 Review embedded channel and video data before sharing the file.
+
+## Growth monitoring
+Run `tubescout watch run --ttl 3600` to reuse recent channel snapshots without duplicating observations.
+The cache can only return videos already saved. Refreshes are paced and retry transient 429/503/timeouts twice.
+Use `tubescout radar @owner @rival --floor 100` or MCP batch_radar to compare channels.
+A breakout requires twice the previous daily gain and at least the floor. A revival follows a drop of at
+least half from an earlier high. Coverage is the percentage of current videos with comparable counts.
+Engagement is the median of (likes + comments) / views. First seen means new to the sampled history.

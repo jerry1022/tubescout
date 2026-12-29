@@ -25,6 +25,7 @@ def test_mcp_tool_registration_and_execution(
             assert names == {
                 "channel_watchlist",
                 "creator_studio",
+                "batch_radar",
                 "channel_stats",
                 "search_videos",
                 "compare_channels",
@@ -43,6 +44,7 @@ def test_mcp_tool_registration_and_execution(
             by_name = {tool.name: tool for tool in tools}
             for name in (
                 "creator_studio",
+                "batch_radar",
                 "channel_stats",
                 "search_videos",
                 "compare_channels",

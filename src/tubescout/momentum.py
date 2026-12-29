@@ -45,7 +45,8 @@ def replay(target: str, db: str | Path | None = None, limit: int = 30) -> dict[s
             if last is not None and (last - time).total_seconds() < 3600:
                 continue
             videos = conn.execute(
-                """SELECT video_id,title,content_type,view_count FROM video_snapshots
+                """SELECT video_id,title,content_type,view_count,like_count,comment_count,upload_date
+                   FROM video_snapshots
                 WHERE snapshot_id = ?""",
                 (snap["id"],),
             )

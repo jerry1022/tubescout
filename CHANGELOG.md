@@ -2,7 +2,9 @@
 
 All notable changes to TubeScout are documented in this file.
 
-## [Unreleased]
+## [0.6.0] - 2026-12-29
+
+- Track breakouts, revivals, topic trends and engagement across channels. Reuse recent watchlist snapshots with --ttl.
 
 ### Added
 
