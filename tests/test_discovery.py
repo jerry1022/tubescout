@@ -35,3 +35,22 @@ def test_topics(tmp_path):
         save_snapshot(c, db)
     row = next(r for r in topics(["@demo", "@rival"], db)["heatmap"] if r["topic"] == "ai")
     assert row["counts"][-1] == 2 and row["spreading"] and row["gap"]
+
+
+def test_lab(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
+    from tubescout import lab
+    from tubescout.models import TranscriptSegment
+
+    c = sample_channel()
+    db = tmp_path / "c"
+    save_snapshot(c, db)
+    cues = [TranscriptSegment(i, i + 5, t) for i, t in zip((0, 5, 10), ("Why?", "But then", "Subscribe!"), strict=True)]
+    monkeypatch.setattr(lab, "video_transcript", lambda _: SimpleNamespace(segments=cues))
+    result = lab.lab(["@demo"], "Deep Dive", ["short000001"], db)
+    script = result["scripts"]["short000001"]
+    assert script["clips"][0]["end"] == 15 and script["turns"] and script["cta"]
+    assert result["hits"]["hooks"] == {"question": 1}
+    assert result["titles"][0]["similarity"] == 1
+    assert "untrusted" in lab.prompt(result)

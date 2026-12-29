@@ -658,3 +658,14 @@ def heatmap(targets: list[str], db: str | None = None):
         typer.echo(dumps(topics(targets, db)))
     except ValueError as exc:
         _fail(exc)
+
+
+@app.command()
+def lab(targets: list[str], idea: str = typer.Option(...), video: list[str] | None = None, db: str | None = None):
+    """Draft series, analyze breakout traits and optionally fetch captions for --video."""
+    from tubescout.lab import lab as draft
+
+    try:
+        typer.echo(dumps(draft(targets, idea, video, db)))
+    except ValueError as exc:
+        _fail(exc)

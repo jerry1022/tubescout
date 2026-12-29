@@ -266,3 +266,11 @@ def thumbnail_history(target: str, channel: bool = False, limit: int = 5) -> dic
     from tubescout.visuals import capture, portfolio
 
     return portfolio(target, limit) if channel else capture(target)
+
+
+@mcp.prompt()
+def creator_lab(targets: list[str], idea: str, videos: list[str] | None = None) -> str:
+    """Draft a series with the client model. Selected videos fetch public captions."""
+    from tubescout.lab import lab, prompt
+
+    return prompt(lab(targets, idea, videos))

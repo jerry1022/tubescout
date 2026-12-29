@@ -2,6 +2,10 @@
 
 All notable changes to TubeScout are documented in this file.
 
+## [1.3.0] - 2026-12-29
+
+- Add creator lab, breakout comparisons, series drafts and timed clip suggestions
+
 ## [1.2.0] - 2026-12-29
 
 - Map weekly topic diffusion and multilingual opportunities
