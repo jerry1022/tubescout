@@ -232,3 +232,11 @@ def channel_watchlist(action: str, targets: list[str] | None = None, limit: int 
 
 def run_stdio() -> None:
     mcp.run(transport="stdio")
+
+
+@mcp.tool(annotations=ToolAnnotations(readOnlyHint=True, idempotentHint=True, openWorldHint=False))
+def batch_radar(targets: list[str], floor: int = 100) -> dict[str, Any]:
+    """Compare up to six saved channels, their title edits, topic trends and daily rates."""
+    from tubescout.radar import radar
+
+    return radar(targets, floor)

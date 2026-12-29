@@ -3,15 +3,31 @@
 from __future__ import annotations
 
 from contextlib import closing
+from datetime import datetime, timezone
+from time import sleep
 from typing import Any
 
 from tubescout.engine import EngineError
 from tubescout.service import channel_stats
 from tubescout.storage import connect, resolve_db_path, save_snapshot
-from tubescout.studio import analyze, channel_key, render
+from tubescout.studio import analyze, channel_key, render, saved_channels
 
 
-def watch(action: str, targets: list[str] | None = None, limit: int = 12, db: str | None = None) -> dict[str, Any]:
+def refresh(target, limit):
+    for attempt in range(3):
+        try:
+            return channel_stats(channel_key(target), limit)
+        except EngineError as exc:
+            if attempt == 2 or not any(w in str(exc).lower() for w in ("429", "503", "timed out", "timeout")):
+                raise
+            sleep(2**attempt)
+
+
+def watch(
+    action: str, targets: list[str] | None = None, limit: int = 12, db: str | None = None, ttl: int = 0
+) -> dict[str, Any]:
+    if ttl < 0:
+        raise ValueError("TTL must be non-negative.")
     if action not in ("add", "remove", "list", "run") or not 1 <= limit <= 30:
         raise ValueError("Use add, remove, list or run and a limit of 1–30.")
     if bool(targets) != (action in ("add", "remove")):
@@ -34,9 +50,22 @@ def watch(action: str, targets: list[str] | None = None, limit: int = 12, db: st
     channels = {}
     updates = []
     errors = {}
+    requested = False
     for target in saved:
+        cached = None
+        if ttl:
+            try:
+                items, times = saved_channels([target], limit, db)
+                age = datetime.now(timezone.utc) - datetime.fromisoformat(times[target])
+                if 0 <= age.total_seconds() < ttl:
+                    cached = items[0]
+            except ValueError:
+                pass
         try:
-            channel = channel_stats(channel_key(target), limit)
+            if not cached and requested:
+                sleep(0.3)
+            requested = requested or not cached
+            channel = cached or refresh(target, limit)
         except (EngineError, ValueError) as exc:
             errors[target] = str(exc)
             continue
@@ -44,6 +73,18 @@ def watch(action: str, targets: list[str] | None = None, limit: int = 12, db: st
         if identity in channels:
             continue
         channels[identity] = channel
+        if cached:
+            updates.append(
+                dict(
+                    target=target,
+                    at=times[target],
+                    subscribers=channel.subscriber_count,
+                    subscriber_delta=None,
+                    previous=None,
+                    cached=True,
+                )
+            )
+            continue
         snapshot = save_snapshot(channel, db)
         updates.append(
             {
@@ -66,6 +107,8 @@ def render_watch(data: dict[str, Any]) -> str:
     for row in data.get("updates", []):
         delta = row["subscriber_delta"]
         change = f"{delta:+,}" if delta is not None else "—"
+        if row.get("cached"):
+            change = "快取"
         lines.append(f"- {row['target']} · {row['at']} · 訂閱變化 {change}")
     for key, reason in data.get("errors", {}).items():
         lines.append(f"- {key} · 更新失敗：{reason}")
