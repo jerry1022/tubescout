@@ -19,6 +19,8 @@ from tubescout.analytics import (
     classify_content_type,
     enrich_channel_stats,
     numeric_median,
+    playlist_sequence_insight,
+    playlist_total_runtime,
     top_co_hashtags,
 )
 from tubescout.captions import (
@@ -31,6 +33,8 @@ from tubescout.models import (
     ChannelStats,
     CommentsResult,
     HashtagFeedResult,
+    PlaylistResult,
+    PlaylistVideo,
     ResolveResult,
     SuggestResult,
     TranscriptResult,
@@ -51,6 +55,8 @@ from tubescout.validate import (
     validate_caption_url,
     validate_hashtag,
     validate_hashtag_feed_url,
+    validate_playlist_target,
+    validate_playlist_url,
     validate_resolve_target,
     validate_search_query,
     validate_suggest_query,
@@ -68,6 +74,13 @@ SUGGEST_MAX_BYTES = 256_000
 BATCH_VIDEO_MAX = 50
 COMMENT_LIMIT_MAX = 100
 HASHTAG_LIMIT_MAX = 100
+PLAYLIST_LIMIT_DEFAULT = 50
+PLAYLIST_LIMIT_MAX = 200
+PLAYLIST_SAMPLE_NOTE = (
+    "Playlist analytics use public metadata only. Private or unlisted playlists, "
+    "hidden view counts, and YouTube Studio metrics are unavailable. "
+    "Sequence notes are public-data estimates, not retention or traffic-source data."
+)
 HASHTAG_SAMPLE_NOTE = (
     "Hashtag feeds are YouTube's public, partial, ranking-ordered sample. "
     "They are not a complete catalog and not private analytics."
@@ -435,6 +448,69 @@ class YoutubeEngine:
             long_form_median_views=numeric_median([video.view_count for video in longs]),
             co_hashtags=top_co_hashtags(texts, cleaned),
         )
+
+    def fetch_playlist(self, target: str, *, limit: int = PLAYLIST_LIMIT_DEFAULT) -> PlaylistResult:
+        parsed = validate_playlist_target(target)
+        playlist_id = parsed.playlist_id or ""
+        playlist_url = parsed.canonical_url
+        validate_playlist_url(playlist_url)
+        limit = _clamp_limit(limit, maximum=PLAYLIST_LIMIT_MAX)
+
+        try:
+            info = self._extract(playlist_url, extract_flat=True, playlistend=limit)
+        except EngineError as exc:
+            raise EngineError(
+                "Could not fetch that public playlist. Private, unlisted, or unavailable "
+                "playlists cannot be read."
+            ) from exc
+
+        videos = self._entries_to_videos(info, hinted=None)[:limit]
+        videos = self._fill_playlist_stats(videos)
+        apply_search_outliers(videos)
+        items = [
+            PlaylistVideo(position=_playlist_position(info, video.video_id, index), video=video)
+            for index, video in enumerate(videos, start=1)
+        ]
+        shorts = [video for video in videos if video.content_type == "short"]
+        longs = [video for video in videos if video.content_type == "long"]
+        item_count = _safe_int(info.get("playlist_count") or info.get("n_entries"))
+        note = PLAYLIST_SAMPLE_NOTE
+        if not videos:
+            note = "The public playlist returned no videos. " + PLAYLIST_SAMPLE_NOTE
+        return PlaylistResult(
+            playlist_id=playlist_id,
+            url=playlist_url,
+            title=_first_str(info, "title", "playlist_title"),
+            owner=_first_str(info, "channel", "uploader", "playlist_uploader"),
+            owner_id=_first_str(info, "channel_id", "uploader_id", "playlist_channel_id"),
+            item_count=item_count,
+            sampled_count=len(items),
+            videos=items,
+            shorts_count=len(shorts),
+            long_form_count=len(longs),
+            shorts_median_views=numeric_median([video.view_count for video in shorts]),
+            long_form_median_views=numeric_median([video.view_count for video in longs]),
+            median_views=numeric_median([video.view_count for video in videos]),
+            total_runtime_seconds=playlist_total_runtime(videos),
+            sequence_insight=playlist_sequence_insight(items),
+            note=note,
+        )
+
+    def _fill_playlist_stats(self, videos: list[VideoMetrics]) -> list[VideoMetrics]:
+        """Fill missing public stats from the optional API; keep flat extraction otherwise."""
+        if not videos:
+            return videos
+        api_stats = self._lookup_api_stats([video.video_id for video in videos])
+        if not api_stats:
+            return videos
+        filled: list[VideoMetrics] = []
+        for video in videos:
+            stats = api_stats.get(video.video_id)
+            if stats:
+                _apply_stats(video, stats)
+                video.url = _video_url(video.video_id, video.content_type)
+            filled.append(video)
+        return filled
 
     def _resolve_channel_url(self, parsed: YoutubeTarget) -> str:
         if parsed.kind != "video":
@@ -1186,7 +1262,21 @@ def _validate_extract_url(url: str) -> None:
     if host == "www.youtube.com" and segments[:1] == ["hashtag"]:
         validate_hashtag_feed_url(url)
         return
+    if host == "www.youtube.com" and segments[:1] == ["playlist"]:
+        validate_playlist_url(url)
+        return
     validate_youtube_target(url)
+
+
+def _playlist_position(info: dict[str, Any], video_id: str, fallback: int) -> int:
+    for entry in info.get("entries") or []:
+        if not entry or str(entry.get("id") or "") != video_id:
+            continue
+        index = _safe_int(entry.get("playlist_index") or entry.get("playlist_autonumber"))
+        if index is not None and index > 0:
+            return index
+        break
+    return fallback
 
 
 def _hashtag_texts_by_id(info: dict[str, Any]) -> dict[str, str]:

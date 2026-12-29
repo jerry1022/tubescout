@@ -22,6 +22,9 @@ from tubescout.service import (
     hashtag_videos as hashtag_videos_service,
 )
 from tubescout.service import (
+    playlist_videos as playlist_videos_service,
+)
+from tubescout.service import (
     resolve_url as resolve_url_service,
 )
 from tubescout.service import (
@@ -191,6 +194,12 @@ def hashtag_videos(
         content_filter=content_filter,
         sort=sort,
     ).to_dict()
+
+
+@mcp.tool(annotations=READ_ONLY)
+def playlist_videos(target: str, limit: int = 50) -> dict[str, Any]:
+    """Fetch a public YouTube playlist sample with medians, outliers, runtime, and sequence insight."""
+    return playlist_videos_service(target, limit=limit).to_dict()
 
 
 @mcp.tool(annotations=READ_ONLY)

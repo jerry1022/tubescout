@@ -14,6 +14,7 @@ CaptionKind = Literal["manual", "auto", "any"]
 TranscriptFormat = Literal["text", "timestamps", "json"]
 CommentSort = Literal["top", "new"]
 HashtagSort = Literal["recent", "views", "outlier"]
+PlaylistTrend = Literal["declining", "rising", "flat", "insufficient"]
 
 
 @dataclass
@@ -279,4 +280,74 @@ class HashtagFeedResult:
             },
             "co_hashtags": [item.to_dict() for item in self.co_hashtags],
             "videos": videos,
+        }
+
+
+@dataclass
+class PlaylistVideo:
+    position: int
+    video: VideoMetrics
+
+    def to_dict(self) -> dict[str, Any]:
+        item = self.video.to_dict()
+        item["position"] = self.position
+        item["id"] = self.video.video_id
+        item["views"] = self.video.view_count
+        item["duration"] = self.video.duration_seconds
+        item["is_short"] = self.video.content_type == "short"
+        return item
+
+
+@dataclass
+class PlaylistSequenceInsight:
+    best_positions: list[dict[str, Any]] = field(default_factory=list)
+    first_half_median_views: float | None = None
+    second_half_median_views: float | None = None
+    trend: PlaylistTrend = "insufficient"
+    note: str = ""
+
+    def to_dict(self) -> dict[str, Any]:
+        return asdict(self)
+
+
+@dataclass
+class PlaylistResult:
+    playlist_id: str
+    url: str
+    title: str | None
+    owner: str | None
+    owner_id: str | None
+    item_count: int | None
+    sampled_count: int
+    videos: list[PlaylistVideo] = field(default_factory=list)
+    shorts_count: int = 0
+    long_form_count: int = 0
+    shorts_median_views: float | None = None
+    long_form_median_views: float | None = None
+    median_views: float | None = None
+    total_runtime_seconds: int | None = None
+    sequence_insight: PlaylistSequenceInsight = field(default_factory=PlaylistSequenceInsight)
+    note: str | None = None
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "playlist_id": self.playlist_id,
+            "url": self.url,
+            "title": self.title,
+            "owner": self.owner,
+            "owner_id": self.owner_id,
+            "item_count": self.item_count,
+            "sampled_count": self.sampled_count,
+            "summary": {
+                "sampled_count": self.sampled_count,
+                "shorts_count": self.shorts_count,
+                "long_form_count": self.long_form_count,
+                "median_views": self.median_views,
+                "shorts_median_views": self.shorts_median_views,
+                "long_form_median_views": self.long_form_median_views,
+                "total_runtime_seconds": self.total_runtime_seconds,
+            },
+            "sequence_insight": self.sequence_insight.to_dict(),
+            "note": self.note,
+            "videos": [item.to_dict() for item in self.videos],
         }

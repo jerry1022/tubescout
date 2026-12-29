@@ -6,7 +6,14 @@ import re
 from datetime import datetime
 from statistics import median
 
-from tubescout.models import ChannelStats, HashtagCount, TypeStats, VideoMetrics
+from tubescout.models import (
+    ChannelStats,
+    HashtagCount,
+    PlaylistSequenceInsight,
+    PlaylistVideo,
+    TypeStats,
+    VideoMetrics,
+)
 
 HASHTAG_IN_TEXT_RE = re.compile(r"#(\w+)", re.UNICODE)
 CO_HASHTAG_LIMIT = 10
@@ -148,3 +155,60 @@ def top_co_hashtags(
             display.setdefault(key, tag)
     ranked = sorted(counts.items(), key=lambda item: (-item[1], item[0]))
     return [HashtagCount(tag=display[key], count=count) for key, count in ranked[:limit]]
+
+
+PLAYLIST_INSIGHT_NOTE = (
+    "Public-data estimate from sampled playlist order and public view counts. "
+    "This is not YouTube Studio analytics."
+)
+
+
+def playlist_total_runtime(videos: list[VideoMetrics]) -> int | None:
+    durations = [video.duration_seconds for video in videos if video.duration_seconds is not None]
+    if not durations:
+        return None
+    return int(sum(durations))
+
+
+def playlist_sequence_insight(items: list[PlaylistVideo]) -> PlaylistSequenceInsight:
+    """Estimate which playlist positions perform best and whether views drop along order."""
+    viewed = [item for item in items if item.video.view_count is not None]
+    ranked = sorted(viewed, key=lambda item: item.video.view_count or 0, reverse=True)
+    best_positions = [
+        {
+            "position": item.position,
+            "video_id": item.video.video_id,
+            "title": item.video.title,
+            "views": item.video.view_count,
+            "outlier_score": item.video.outlier_score,
+        }
+        for item in ranked[:3]
+    ]
+    if len(viewed) < 4:
+        return PlaylistSequenceInsight(
+            best_positions=best_positions,
+            trend="insufficient",
+            note=PLAYLIST_INSIGHT_NOTE,
+        )
+
+    midpoint = len(items) // 2
+    first_half = [item.video.view_count for item in items[:midpoint] if item.video.view_count is not None]
+    second_half = [item.video.view_count for item in items[midpoint:] if item.video.view_count is not None]
+    first_median = numeric_median(first_half)
+    second_median = numeric_median(second_half)
+    trend: str = "insufficient"
+    if first_median is not None and second_median is not None and first_median > 0:
+        ratio = second_median / first_median
+        if ratio < 0.8:
+            trend = "declining"
+        elif ratio > 1.2:
+            trend = "rising"
+        else:
+            trend = "flat"
+    return PlaylistSequenceInsight(
+        best_positions=best_positions,
+        first_half_median_views=first_median,
+        second_half_median_views=second_median,
+        trend=trend,  # type: ignore[arg-type]
+        note=PLAYLIST_INSIGHT_NOTE,
+    )

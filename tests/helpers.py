@@ -4,12 +4,21 @@ from __future__ import annotations
 
 from typing import Any
 
-from tubescout.analytics import apply_search_outliers, enrich_channel_stats, numeric_median, top_co_hashtags
+from tubescout.analytics import (
+    apply_search_outliers,
+    enrich_channel_stats,
+    numeric_median,
+    playlist_sequence_insight,
+    playlist_total_runtime,
+    top_co_hashtags,
+)
 from tubescout.models import (
     ChannelStats,
     CommentsResult,
     HashtagCount,
     HashtagFeedResult,
+    PlaylistResult,
+    PlaylistVideo,
     ResolveResult,
     SuggestResult,
     TranscriptResult,
@@ -99,6 +108,13 @@ class FakeEngine:
             "Quiet AI clip #Shorts",
             "AI long interview #Podcast",
             "Weekly AI recap #Podcast #Shorts",
+        ]
+        self.playlist_id = "PLdemoPlaylist01"
+        self.playlist_results = [
+            make_video("plistshort1", "Playlist Short A", "short", 3400, 200, 20, 28, "2026-12-18"),
+            make_video("plistshort2", "Playlist Short B", "short", 1000, 80, 8, 22, "2026-12-10"),
+            make_video("plistlong01", "Playlist Long A", "long", 800, 40, 4, 720, "2026-12-12"),
+            make_video("plistlong02", "Playlist Long B", "long", 400, 20, 2, 540, "2026-12-05"),
         ]
 
     def fetch_channel(self, target: str, limit: int = 12) -> ChannelStats:
@@ -318,6 +334,38 @@ class FakeEngine:
             shorts_median_views=numeric_median([video.view_count for video in shorts]),
             long_form_median_views=numeric_median([video.view_count for video in longs]),
             co_hashtags=top_co_hashtags(texts, cleaned) or [HashtagCount(tag="Shorts", count=1)],
+        )
+
+    def fetch_playlist(self, target: str, *, limit: int = 50) -> PlaylistResult:
+        from tubescout.validate import validate_playlist_target
+
+        parsed = validate_playlist_target(target)
+        videos = list(self.playlist_results)[:limit]
+        apply_search_outliers(videos)
+        items = [PlaylistVideo(position=index, video=video) for index, video in enumerate(videos, start=1)]
+        shorts = [video for video in videos if video.content_type == "short"]
+        longs = [video for video in videos if video.content_type == "long"]
+        return PlaylistResult(
+            playlist_id=parsed.playlist_id or self.playlist_id,
+            url=parsed.canonical_url,
+            title="Demo Playlist",
+            owner="Demo Channel",
+            owner_id="UCabcdefghijklmnopqrstuv",
+            item_count=4,
+            sampled_count=len(items),
+            videos=items,
+            shorts_count=len(shorts),
+            long_form_count=len(longs),
+            shorts_median_views=numeric_median([video.view_count for video in shorts]),
+            long_form_median_views=numeric_median([video.view_count for video in longs]),
+            median_views=numeric_median([video.view_count for video in videos]),
+            total_runtime_seconds=playlist_total_runtime(videos),
+            sequence_insight=playlist_sequence_insight(items),
+            note=(
+                "Playlist analytics use public metadata only. Private or unlisted playlists, "
+                "hidden view counts, and YouTube Studio metrics are unavailable. "
+                "Sequence notes are public-data estimates, not retention or traffic-source data."
+            ),
         )
 
 

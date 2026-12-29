@@ -56,6 +56,29 @@ STRINGS = {
         "hashtag_unavailable": "The public hashtag feed was unavailable.",
         "channel": "Channel",
         "short_flag": "Short",
+        "playlist_title": "Playlist analytics",
+        "playlist": "Playlist",
+        "owner": "Owner",
+        "item_count": "Public item count",
+        "sampled_count": "Sampled videos",
+        "position": "Position",
+        "total_runtime": "Total runtime",
+        "sequence_insight": "Sequence insight",
+        "best_positions": "Highest-view positions in this sample",
+        "first_half_median": "First-half median views",
+        "second_half_median": "Second-half median views",
+        "trend": "View trend along playlist order",
+        "trend_declining": "Later sampled positions have lower median views than earlier ones.",
+        "trend_rising": "Later sampled positions have higher median views than earlier ones.",
+        "trend_flat": "Median views stay similar across the sampled playlist order.",
+        "trend_insufficient": "Not enough public view counts to estimate a playlist-order trend.",
+        "playlist_sample": (
+            "Playlist analytics use public metadata only. Private or unlisted playlists, "
+            "hidden view counts, and YouTube Studio metrics are unavailable. "
+            "Sequence notes are public-data estimates, not retention or traffic-source data."
+        ),
+        "playlist_empty": "The public playlist returned no videos.",
+        "playlist_unavailable": "The public playlist was unavailable.",
     },
     "zh-TW": {
         "weekly_report": "TubeScout 每週頻道回顧",
@@ -110,6 +133,29 @@ STRINGS = {
         "hashtag_unavailable": "目前無法取得這個公開 Hashtag 動態。",
         "channel": "頻道",
         "short_flag": "Short",
+        "playlist_title": "播放清單分析",
+        "playlist": "播放清單",
+        "owner": "擁有者",
+        "item_count": "公開項目數",
+        "sampled_count": "抽樣影片數",
+        "position": "順位",
+        "total_runtime": "總片長",
+        "sequence_insight": "順序觀察",
+        "best_positions": "這次樣本中觀看次數較高的順位",
+        "first_half_median": "前半段觀看次數中位數",
+        "second_half_median": "後半段觀看次數中位數",
+        "trend": "依播放清單順序的觀看趨勢",
+        "trend_declining": "抽樣後半段的觀看次數中位數低於前半段。",
+        "trend_rising": "抽樣後半段的觀看次數中位數高於前半段。",
+        "trend_flat": "抽樣範圍內，前後段的觀看次數中位數大致相近。",
+        "trend_insufficient": "公開觀看次數不足，無法推估播放清單順序趨勢。",
+        "playlist_sample": (
+            "播放清單分析只使用公開中繼資料。私人或未公開清單、隱藏觀看次數，"
+            "以及 YouTube 工作室數據都無法取得。"
+            "順序觀察是公開資料推估，不是續看率或流量來源。"
+        ),
+        "playlist_empty": "這個公開播放清單沒有影片。",
+        "playlist_unavailable": "目前無法取得這個公開播放清單。",
     },
 }
 

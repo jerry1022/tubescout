@@ -14,6 +14,7 @@ from tubescout.models import (
     ChannelStats,
     CommentsResult,
     HashtagFeedResult,
+    PlaylistResult,
     ResolveResult,
     SnapshotResult,
     SuggestResult,
@@ -197,3 +198,7 @@ def hashtag_videos(
     result.videos = sort_videos(result.videos, sort_key)
     result.sort = sort
     return result
+
+
+def playlist_videos(target: str, *, limit: int = 50) -> PlaylistResult:
+    return get_engine().fetch_playlist(target, limit=limit)
