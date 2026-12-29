@@ -2,6 +2,10 @@
 
 All notable changes to TubeScout are documented in this file.
 
+## [1.4.0] - 2026-12-29
+
+- Explore channel networks, rival recommendations and question demand
+
 ## [1.3.0] - 2026-12-29
 
 - Add creator lab, breakout comparisons, series drafts and timed clip suggestions

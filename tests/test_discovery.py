@@ -54,3 +54,25 @@ def test_lab(tmp_path, monkeypatch):
     assert result["hits"]["hooks"] == {"question": 1}
     assert result["titles"][0]["similarity"] == 1
     assert "untrusted" in lab.prompt(result)
+
+
+def test_universe(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
+    from tubescout import universe
+
+    c = sample_channel(title="<script>")
+    db = tmp_path / "u"
+    save_snapshot(c, db)
+    save_snapshot(sample_channel(2), db)
+    a, b = c.shorts[:2]
+    a.channel_id = c.channel_id
+    b.channel_id = "candidate"
+    monkeypatch.setattr(universe, "search_videos", lambda *args, **kwargs: [a, b])
+    monkeypatch.setattr(
+        universe, "video_comments", lambda _: SimpleNamespace(viewer_questions=[SimpleNamespace(text="Cats?")])
+    )
+    data = universe.universe(["@demo", "@rival"], "foo", ["short000001"], db)
+    assert data["edges"][0]["similarity"] == 1
+    assert len(data["rivals"]) == 1 and data["demand"][0]["titles"] == 0
+    assert "<script>" not in universe.chart(data)

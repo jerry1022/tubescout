@@ -669,3 +669,22 @@ def lab(targets: list[str], idea: str = typer.Option(...), video: list[str] | No
         typer.echo(dumps(draft(targets, idea, video, db)))
     except ValueError as exc:
         _fail(exc)
+
+
+@app.command()
+def universe(targets: list[str], query: str | None = None, video: list[str] | None = None,
+             html: str | None = None, db: str | None = None):
+    """Find rival channels and unmet viewer questions. Optionally export an interactive map."""
+    from pathlib import Path
+
+    from tubescout.universe import chart
+    from tubescout.universe import universe as graph
+
+    try:
+        result = graph(targets, query, video, db)
+        if html:
+            with Path(html).open("x", encoding="utf-8") as out:
+                out.write('<meta charset="utf-8"><style>article:target{background:#cdeec7}</style>' + chart(result))
+        typer.echo(dumps(result))
+    except (ValueError, RuntimeError, OSError) as exc:
+        _fail(exc)
