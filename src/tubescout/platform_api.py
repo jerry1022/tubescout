@@ -17,12 +17,15 @@ from tubescout.watch import watch
 
 
 def research_batch(targets, idea=None, videos=None, query=None, db=None):
-    result = dict(trends=topics(targets, db), network=universe(targets, query, videos, db))
-    hooks = {}
+    discovery = discover(targets, db=db)
+    rows = discovery["battle"]
+    result = dict(
+        discovery=discovery, trends=topics(targets, db), network=universe(targets, query, videos, db, battle=rows)
+    )
     if idea:
-        result["lab"] = lab(targets, idea, videos, db)
-        hooks = {k: v["hook"] for k, v in result["lab"]["scripts"].items()}
-    result["discovery"] = discover(targets, db=db, hooks=hooks)
+        result["lab"] = lab(targets, idea, videos, db, battle=rows)
+        for row in rows:
+            row["hook"] = result["lab"]["scripts"].get(row["video"], {}).get("hook")
     return result
 
 

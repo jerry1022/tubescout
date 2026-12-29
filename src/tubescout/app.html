@@ -50,11 +50,52 @@ async function render(){
  if(jobs.some(j=>['pending','running'].includes(j.state)))setTimeout(()=>{if(id===serial&&!$('input').value)render()},3000);
  return}
  if(page===3){
+ add(main,'p',t('填入題材即可離線發想。影片與搜尋欄位會連線取得公開資料。|Enter an idea for offline drafts. A video or search uses public online data.|テーマだけならオフラインで作成。動画と検索は公開データを取得します。'));
  form(['題材|Idea|テーマ','影片 ID|Video ID|動画 ID','搜尋對手|Rival search|競合検索'],'分析|Analyze|分析',async(idea,video,query)=>{
+ if(!idea&&!video&&!query)return;
+ statusLine.textContent=t('分析中…|Analyzing…|分析中…');
  let params=new URLSearchParams({idea,query});if(video)params.append('video',video);
  let result=await api('v1/research?'+params,true);if(serial!==id)return;
- main.querySelectorAll('section').forEach(e=>e.remove());
- for(let value of [result.lab,result.network.rivals,result.network.demand])if(value)add(add(main,'section',''),'pre',JSON.stringify(value,null,2))
+ statusLine.textContent='';
+ main.querySelectorAll('section,h2').forEach(e=>e.remove());
+ const heading=s=>add(main,'h2',t(s)),card=()=>add(main,'section','');
+ const lab=result.lab;
+ if(lab){
+ heading('標題實驗室|Title lab|タイトル案');
+ let row=table([t('標題|Title|タイトル'),t('最相似標題重疊率|Nearest overlap|最大類似度'),t('同型樣本|Comparable|類似件数'),t('中位倍數|Median ×|倍率')]);
+ for(let item of lab.titles)row([item.title,Math.round(100*item.similarity)+'%',item.comparable,item.median_outlier]);
+ heading('爆款特徵|Breakout traits|ヒットの特徴');
+ row=table(['',t('樣本|Samples|件数'),t('標題長度|Title length|文字数'),t('疑問句|Questions|疑問形'),t('含數字|Numbers|数字'),t('縮圖亮度|Brightness|明度')]);
+ for(let [name,item] of [[t('爆款|Hits|ヒット'),lab.hits],[t('一般|Others|その他'),lab.baseline]])row([name,item.n,item.title_length,item.questions,item.numeric,item.brightness]);
+ heading('縮圖與系列企劃|Thumbnail & series|サムネイルと企画');
+ let c=card();add(c,'p',lab.thumbnail);let list=add(c,'ol','');lab.series.forEach(v=>add(list,'li',v));
+ for(let [vid,script] of Object.entries(lab.scripts)){
+ heading('腳本與剪輯|Script & clips|台本と切り抜き');c=card();
+ if(script.error){add(c,'p',t('無字幕|Captions unavailable|字幕なし'));continue}
+ if(script.hook)add(c,'strong',script.hook.text);
+ for(let [key,name] of [['turns','轉折|Turns|転換'],['key_points','重點|Key points|要点'],['cta','行動呼籲|CTA|呼びかけ'],['clips','剪輯|Clips|クリップ']]){
+ if(!script[key].length)continue;
+ add(c,'h3',t(name));
+ for(let seg of script[key]){
+ let start=Math.floor(seg.start??seg.start_seconds),line=add(c,'p','');
+ let link=add(line,'a',start+'s'+(seg.end?' – '+seg.end+'s':''));
+ link.href='https://youtu.be/'+encodeURIComponent(vid)+'?t='+start;
+ line.append(' '+(seg.text??seg.excerpt))
+ }
+ }
+ }
+ }
+ if(query){
+ heading('推薦頻道|Rival candidates|競合候補');
+ let row=table([t('頻道|Channel|チャンネル'),t('影片|Videos|動画'),t('觀看|Views|再生数')]);
+ for(let r of result.network.rivals){let cells=row(['',r.videos,r.views]);add(cells[0],'a',r.title||r.channel).href='https://www.youtube.com/channel/'+encodeURIComponent(r.channel)}
+ }
+ if(video){
+ heading('問題與供給|Question demand|質問と供給');
+ if(result.network.comments_unavailable.length)add(card(),'p',t('無法讀取留言|Comments unavailable|コメント取得不可'));
+ let row=table([t('題材|Topic|テーマ'),t('問題|Questions|質問'),t('標題|Titles|タイトル')]);
+ for(let r of result.network.demand)row([r.topic,r.questions,r.titles])
+ }
  });return}
  data=await api('v1/summary');if(id!==serial)return;
  if(page===2){
@@ -68,11 +109,20 @@ async function render(){
  return}
  let rows=data.discovery.battle;
  form(['搜尋標題或頻道|Filter title or channel|タイトル検索'],'篩選|Filter|絞り込み',q=>draw(q));
- function draw(q){main.querySelector('section')?.remove();
- let row=table([t('★ 小頻道爆款|★ Breakout|★ 急上昇'),'Δ/h','1h','6h','24h','72h',t('中位倍數|Median ×|中央値比'),t('互動 %|Engagement %|反応率 %')]);
- for(let r of rows.filter(r=>(r.title+r.channel).toLowerCase().includes(q.toLowerCase()))){
- let cells=row([(data.discovery.breakouts.includes(r.video)?'★ ':'')+r.title,r.hourly,...Object.values(r.milestones).map(p=>p?.views),r.outlier,r.engagement_pct]);
- add(cells[0],'br','');add(cells[0],'small',r.channel);
+ const selected=new Set();
+ const bar=add(main,'nav',''),compare=add(bar,'button',t('比較所選|Compare selected|選択を比較')),reset=add(bar,'button',t('全部顯示|Show all|すべて表示'));
+ bar.style.marginTop='12px';compare.disabled=true;
+ compare.onclick=()=>draw('',true);reset.onclick=()=>{selected.clear();compare.disabled=true;$('input').value='';draw('')};
+ function draw(q,only=false){main.querySelector('section')?.remove();
+ let row=table([t('★ 小頻道爆款|★ Breakout|★ 急上昇'),t('觀看|Views|再生数'),t('觀看／訂閱|Views/sub|再生／登録'),'Δ/h','1h','6h','24h','72h',t('中位倍數|Median ×|中央値比'),t('互動 %|Engagement %|反応率 %')]);
+ for(let r of rows.filter(r=>(!only||selected.has(r.video))&&(r.title+r.channel).toLowerCase().includes(q.toLowerCase()))){
+ let cells=row([(data.discovery.breakouts.includes(r.video)?'★ ':'')+r.title,r.views,r.views_per_sub,r.hourly,...Object.values(r.milestones).map(p=>p?.views),r.outlier,r.engagement_pct]);
+ let box=document.createElement('input');box.type='checkbox';box.setAttribute('aria-label',r.title);box.checked=selected.has(r.video);
+ box.onchange=()=>{if(box.checked)selected.add(r.video);else selected.delete(r.video);compare.disabled=selected.size<2};
+ cells[0].prepend(box);
+ add(cells[0],'br','');add(cells[0],'small',r.channel+' · ');add(cells[0],'a',r.video).href='https://youtu.be/'+encodeURIComponent(r.video);
+ Object.values(r.milestones).forEach((p,i)=>{if(p)cells[4+i].title=p.hours+' h'});
+
  let pts=r.curve.filter(p=>p.hours!==null&&p.hours>=0);
  if(pts.length>1){let x=Math.max(1,...pts.map(p=>p.hours)),y=Math.max(1,...pts.map(p=>p.views));
  let svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('viewBox','0 0 160 40');

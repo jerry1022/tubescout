@@ -1,5 +1,6 @@
 """Durable, single-process dashboard jobs."""
 
+import sqlite3
 from contextlib import closing
 from time import time
 
@@ -12,6 +13,7 @@ def jobs(db, enqueue=False, recover=False):
     with closing(connect(resolve_db_path(db))) as con, con:
         con.execute("""CREATE TABLE IF NOT EXISTS jobs(id INTEGER PRIMARY KEY,target TEXT,
             state TEXT, attempts INTEGER, ready REAL, error TEXT)""")
+        con.execute("CREATE INDEX IF NOT EXISTS idx_queue ON jobs(state,ready)")
         if recover:
             con.execute("UPDATE jobs SET state='pending' WHERE state='running'")
         for key in targets:
@@ -52,6 +54,13 @@ def step(db):
 
 
 def worker(db, stop, lock):
-    while not stop.wait(0.5):
-        with lock:
-            step(db)
+    with closing(sqlite3.connect(resolve_db_path(db))) as reader:
+        while not stop.wait(0.5):
+            try:
+                if reader.execute(
+                    "SELECT 1 FROM jobs WHERE state='pending' AND ready<=? LIMIT 1", (time(),)
+                ).fetchone():
+                    with lock:
+                        step(db)
+            except sqlite3.OperationalError:
+                stop.wait(2)

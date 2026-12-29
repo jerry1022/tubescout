@@ -11,12 +11,13 @@ from tubescout.service import search_videos, video_comments
 from tubescout.studio import terms
 
 
-def universe(targets, query=None, videos=None, db=None):
+def universe(targets, query=None, videos=None, db=None, *, battle=None):
     if len(videos or []) > 5:
         raise ValueError("Choose at most five videos")
     channels = list(sample(targets, db))
     known = {c.channel_id for _, c, _ in channels}
-    battle = discover(targets, db=db)["battle"]
+    if battle is None:
+        battle = discover(targets, db=db)["battle"]
     supply = Counter()
     demand = Counter()
     nodes = []
@@ -51,14 +52,19 @@ def universe(targets, query=None, videos=None, db=None):
                 )
                 rival["videos"] += 1
                 rival["views"] += v.view_count or 0
+    missing = []
     for vid in dict.fromkeys(videos or []):
-        for q in video_comments(vid).viewer_questions:
-            demand.update(terms(q.text))
+        try:
+            for q in video_comments(vid).viewer_questions:
+                demand.update(terms(q.text))
+        except RuntimeError:
+            missing.append(vid)
     gaps = [
         dict(topic=t, questions=n, titles=supply[t], ratio=round(n / (1 + supply[t]), 2)) for t, n in demand.items()
     ]
     return dict(
         nodes=nodes,
+        comments_unavailable=missing,
         edges=edges,
         rivals=sorted(rivals.values(), key=lambda x: -x["views"]),
         demand=sorted(gaps, key=lambda x: (-x["ratio"], x["topic"]))[:30],

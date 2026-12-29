@@ -44,11 +44,14 @@ def discover(targets, videos=None, ceiling=50000, db=None, hooks=None):
              WHERE channel_id=? AND captured_at<=? ORDER BY captured_at DESC,id DESC LIMIT 500""",
                 (c.channel_id or c.handle or c.url, last),
             ):
+                captured = instant(at)
+                if captured is None:
+                    continue
                 data = json.loads(payload)
                 for v in data["shorts"] + data["long_form"]:
                     vid = v["video_id"]
                     if v.get("view_count") is not None:
-                        history[vid].setdefault(instant(at), v["view_count"])
+                        history[vid].setdefault(captured, v["view_count"])
                     when = instant(v.get("published_at"))
                     if when is not None:
                         published.setdefault(vid, when)
@@ -79,6 +82,7 @@ def discover(targets, videos=None, ceiling=50000, db=None, hooks=None):
                     rows[vid] = dict(
                         video=vid,
                         title=v.title,
+                        upload_date=v.upload_date,
                         channel=key,
                         kind=v.content_type,
                         views=n,

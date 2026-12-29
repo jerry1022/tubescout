@@ -51,16 +51,20 @@ def breakdown(segments):
     )
 
 
-def lab(targets, idea, videos=None, db=None):
+def lab(targets, idea, videos=None, db=None, *, battle=None):
     idea = idea.strip()
     if not 1 <= len(idea) <= 120 or len(videos or []) > 5:
         raise ValueError("Use a short idea and up to five videos")
-    battle = discover(targets, db=db)["battle"]
+    if battle is None:
+        battle = discover(targets, db=db)["battle"]
     scripts = {}
     for vid in set(videos or []):
         if not any(r["video"] == vid for r in battle):
             raise ValueError("Select a saved video")
-        scripts[vid] = breakdown(video_transcript(vid).segments)
+        try:
+            scripts[vid] = breakdown(video_transcript(vid).segments)
+        except RuntimeError:
+            scripts[vid] = {"hook": None, "error": "Captions unavailable"}
     with closing(sqlite3.connect(resolve_db_path(db).resolve().as_uri() + "?mode=ro", uri=True)) as conn:
         thumbs = {}
         if conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='thumbnails'").fetchone():
@@ -70,10 +74,6 @@ def lab(targets, idea, videos=None, db=None):
                 ).fetchone()
                 if item:
                     thumbs[r["video"]] = json.loads(item[0])
-        dates = dict(
-            conn.execute("""SELECT video_id,MAX(upload_date) FROM video_snapshots
-        GROUP BY video_id""")
-        )
 
     def describe(rows):
         measured = [thumbs[r["video"]] for r in rows if r["video"] in thumbs]
@@ -83,7 +83,7 @@ def lab(targets, idea, videos=None, db=None):
             title_length=median(len(r["title"]) for r in rows) if rows else None,
             questions=sum(bool(re.search("[?？]", r["title"])) for r in rows),
             numeric=sum(bool(re.search(r"\d", r["title"])) for r in rows),
-            weekday=Counter(d.isoweekday() for r in rows if (d := parse_upload_date(dates.get(r["video"])))),
+            weekday=Counter(d.isoweekday() for r in rows if (d := parse_upload_date(r["upload_date"]))),
             thumbnail_n=len(measured),
             hooks=Counter(h["style"] for h in hooks if h),
             brightness=median(m["brightness"] for m in measured) if measured else None,
