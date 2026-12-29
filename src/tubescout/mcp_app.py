@@ -258,3 +258,11 @@ def creator_brief(targets: list[str], videos: list[str] | None = None, query: st
     from tubescout.creative import brief, research
 
     return brief(research(targets, videos, query))
+
+
+@mcp.tool(annotations=SNAPSHOT_WRITE)
+def thumbnail_history(target: str, channel: bool = False, limit: int = 5) -> dict[str, Any]:
+    """Capture thumbnail features, recording changes locally. Channel mode uses saved snapshots."""
+    from tubescout.visuals import capture, portfolio
+
+    return portfolio(target, limit) if channel else capture(target)
