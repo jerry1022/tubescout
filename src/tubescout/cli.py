@@ -7,6 +7,7 @@ from typing import Any
 import typer
 
 from tubescout import __version__
+from tubescout.dashboard import dashboard
 from tubescout.engine import EngineError
 from tubescout.formatters import (
     channel_payload,
@@ -33,6 +34,7 @@ from tubescout.formatters import (
     render_weekly_report,
 )
 from tubescout.i18n import normalize_lang
+from tubescout.insights import ideas
 from tubescout.service import (
     channel_outliers,
     channel_stats,
@@ -233,6 +235,7 @@ def report(
     db: str | None = typer.Option(None, "--db"),
     lang: str = typer.Option("en", "--lang", help="Report language: en or zh-TW."),
     json_output: bool = typer.Option(False, "--json"),
+    html: bool = typer.Option(False, "--html", help="Print a standalone HTML dashboard."),
     markdown: bool = typer.Option(True, "--markdown/--no-markdown", help="Emit Markdown (default)."),
 ) -> None:
     """Generate a weekly Markdown review of a public channel."""
@@ -241,10 +244,15 @@ def report(
         payload = weekly_report(target, lang=report_lang, limit=limit, db_path=db)
         channel_data = payload["channel"]
         snapshot_data = payload["snapshot"]
-        if json_output:
+        if html and json_output:
+            raise ValueError("Choose either --html or --json.")
+        if html:
+            typer.echo(dashboard(channel_data, snapshot_data, report_lang))
+        elif json_output:
             body = {
                 "lang": report_lang,
                 "channel": channel_payload(channel_data),
+                "growth": payload["growth"],
                 "snapshot": snapshot_data.to_dict() if snapshot_data else None,
             }
             typer.echo(dumps(body))
@@ -319,6 +327,7 @@ def transcript(
 
 @app.command()
 def comments(
+    rank: bool = typer.Option(False, "--ideas", help="Rank repeated viewer questions."),
     target: str = typer.Argument(..., help="Video ID or YouTube URL."),
     limit: int = typer.Option(30, "--limit", min=1, max=100),
     sort: str = typer.Option("top", "--sort", help="top or new."),
@@ -330,7 +339,17 @@ def comments(
     try:
         mode = _output_mode(json_output, markdown)
         result = video_comments(target, limit=limit, sort=sort, questions_only=questions_only)
-        if mode == "json":
+        if rank:
+            rows = ideas(result.viewer_questions)
+            if mode == "json":
+                typer.echo(dumps({"ideas": rows}))
+            else:
+                typer.echo(("## " if markdown else "") + "Viewer ideas · mentions / likes")
+                if not rows:
+                    typer.echo("No questions found.")
+                for row in rows:
+                    typer.echo(f"- {row['mentions']} / {row['likes']} · {row['question']}")
+        elif mode == "json":
             typer.echo(dumps(result.to_dict()))
         elif mode == "markdown":
             typer.echo(render_comments_markdown(result, questions_only=questions_only), nl=False)
@@ -400,3 +419,70 @@ def mcp() -> None:
     from tubescout.mcp_app import run_stdio
 
     run_stdio()
+
+
+@app.command()
+def replay(
+    target: str = typer.Argument(..., help="Saved channel @handle or UC ID."),
+    db: str | None = typer.Option(None, "--db"),
+    limit: int = typer.Option(30, "--limit", min=2, max=120),
+    json_output: bool = typer.Option(False, "--json"),
+) -> None:
+    """Replay local snapshots as interactive HTML or JSON, without network access."""
+    import sqlite3
+
+    from tubescout.momentum import render_replay
+    from tubescout.momentum import replay as load_replay
+
+    try:
+        data = load_replay(target, db, limit)
+        typer.echo(dumps(data) if json_output else render_replay(data))
+    except (ValueError, OSError, sqlite3.Error) as exc:
+        _fail(exc)
+
+
+@app.command()
+def studio(
+    targets: list[str] = typer.Argument(..., help="Your channel followed by up to five rivals."),
+    limit: int = typer.Option(30, "--limit", min=1, max=30),
+    offline: bool = typer.Option(False, "--offline", help="Use only saved snapshots."),
+    db: str | None = typer.Option(None, "--db", help="SQLite file for --offline."),
+    html: bool = typer.Option(False, "--html", help="Interactive, standalone research board."),
+    json_output: bool = typer.Option(False, "--json"),
+) -> None:
+    """Compare title patterns, publishing weekdays and rival topic gaps."""
+    import sqlite3
+
+    from tubescout.studio import render, render_html
+    from tubescout.studio import studio as analyze_channels
+
+    try:
+        if json_output and html:
+            raise ValueError("Choose either --html or --json.")
+        data = analyze_channels(targets, limit, offline=offline, db=db)
+        typer.echo(dumps(data) if json_output else render_html(data) if html else render(data))
+    except (ValueError, EngineError, OSError, sqlite3.Error) as exc:
+        _fail(exc)
+
+
+@app.command()
+def watch(
+    action: str = typer.Argument(..., help="add, remove, list or run"),
+    targets: list[str] | None = typer.Argument(None, help="Channels for add or remove."),
+    limit: int = typer.Option(12, "--limit", min=1, max=30),
+    db: str | None = typer.Option(None, "--db"),
+    json_output: bool = typer.Option(False, "--json"),
+) -> None:
+    """Manage the local watchlist or refresh all saved channels once."""
+    import sqlite3
+
+    from tubescout.watch import render_watch
+    from tubescout.watch import watch as manage_watch
+
+    try:
+        data = manage_watch(action, targets, limit, db)
+        typer.echo(dumps(data) if json_output else render_watch(data))
+        if data.get("errors"):
+            raise typer.Exit(code=1)
+    except (ValueError, OSError, sqlite3.Error) as exc:
+        _fail(exc)

@@ -184,3 +184,70 @@ See [SECURITY.md](SECURITY.md). TubeScout validates YouTube targets before extra
 ## License
 
 MIT. See [LICENSE](LICENSE).
+
+## Growth radar and viewer ideas
+
+```bash
+uv run tubescout snapshot @handle
+# Wait at least an hour before reporting. Daily snapshots are recommended.
+uv run tubescout report @handle --html > radar.html
+uv run tubescout comments dQw4w9wgGcQ --ideas --limit 100
+```
+
+Reports use the snapshot closest to seven days ago. The actual interval can be shorter or longer.
+Views/day divides the observed change by elapsed days and requires two counts at least one hour apart.
+A first observation in the sample does not establish a publication date. Filter by format and sort by column
+offline in the HTML file. Video links require internet access.
+
+Ideas rank sampled questions by frequency, then known likes, after normalizing Unicode width, case,
+whitespace and common trailing punctuation. Different wording stays separate.
+MCP weekly_report includes growth and video_comments includes ideas.
+
+## Offline growth replay
+
+```bash
+uv run tubescout replay @handle > replay.html
+uv run tubescout replay @handle --limit 60 --json
+```
+
+Use a saved handle or UC ID. Replay selects snapshots at least one hour apart, working backwards
+through the latest 30 records by default. Play or scrub the timeline and filter by format.
+The Traditional Chinese dashboard ranks total views, views gained per day across two observations,
+or the difference between consecutive daily rates across three observations. Missing counts stay
+unranked. The HTML contains the sampled titles, IDs and view history. Review it before sharing.
+
+## Creator research and persistent watchlist
+
+```bash
+uv run tubescout studio @mychannel @rival1 @rival2 --limit 30 --json
+uv run tubescout watch add @mychannel @rival1 @rival2
+uv run tubescout watch list
+uv run tubescout watch run --limit 30
+uv run tubescout watch remove @rival2
+```
+
+The first channel is the owner. Up to five rivals may follow. Both commands support JSON and
+Traditional Chinese text. Each manual run saves snapshots to the configured SQLite database.
+Removing a target preserves history. Partial failures return exit code 1 with successful updates.
+Owner failure skips the comparative report. MCP exposes `creator_studio` and `channel_watchlist`.
+
+Shorts and long videos are analyzed separately. ISO weekday rankings require two dated samples
+per eligible day. Compare median views with and without digits, question marks and repeated
+title terms. Topic gaps are words or Chinese 2–4 character fragments absent from the owner's
+sample and present on a rival video reaching twice its format median (positive median, at least
+three observed counts). Sampled titles cannot establish full topic coverage. Lifetime views
+are affected by video age and do not establish a causal advantage for a title or weekday.
+
+## Interactive studio board
+
+```bash
+uv run tubescout studio @mychannel @rival --html > studio.html
+uv run tubescout studio @mychannel @rival --offline --html > saved.html
+```
+
+Offline mode reads each channel's latest snapshot, reports individual capture times and fails without
+network fallback if any channel is missing. Use --db to choose an existing local database.
+The creator_studio MCP tool accepts offline=true. The Traditional Chinese HTML board groups topic
+clues by source video. Search titles, compare weekdays and title features, shortlist ideas across
+formats and edit notes. Export the text plan before closing the page. Selections are in memory only.
+Review embedded channel and video data before sharing the file.

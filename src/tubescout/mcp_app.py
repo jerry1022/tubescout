@@ -8,6 +8,7 @@ from fastmcp import FastMCP
 from mcp.types import ToolAnnotations
 
 from tubescout.formatters import channel_payload, render_weekly_report
+from tubescout.insights import ideas
 from tubescout.service import (
     channel_outliers as channel_outliers_service,
 )
@@ -119,6 +120,7 @@ def weekly_report(
     return {
         "lang": payload["lang"],
         "markdown": markdown,
+        "growth": payload["growth"],
         "channel": channel_payload(payload["channel"]),
         "snapshot": snapshot.to_dict() if snapshot else None,
     }
@@ -166,12 +168,13 @@ def video_comments(
     questions_only: bool = False,
 ) -> dict[str, Any]:
     """Fetch public comments and extract viewer questions for topic mining."""
-    return video_comments_service(
+    result = video_comments_service(
         video_id,
         limit=limit,
         sort=sort,
         questions_only=questions_only,
-    ).to_dict()
+    )
+    return {**result.to_dict(), "ideas": ideas(result.viewer_questions)}
 
 
 @mcp.tool(annotations=READ_ONLY)
@@ -198,6 +201,24 @@ def search_suggest(
 ) -> dict[str, Any]:
     """Fetch public YouTube search autocomplete keyword suggestions."""
     return search_suggest_service(query, lang=lang, region=region).to_dict()
+
+
+@mcp.tool(annotations=READ_ONLY)
+def creator_studio(targets: list[str], limit: int = 30, offline: bool = False) -> dict[str, Any]:
+    """Analyze title features, ISO weekdays and topics. Owner first. Offline uses local snapshots."""
+    from tubescout.studio import studio
+
+    return studio(targets, limit, offline=offline)
+
+
+@mcp.tool(
+    annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=True, idempotentHint=False, openWorldHint=True)
+)
+def channel_watchlist(action: str, targets: list[str] | None = None, limit: int = 12) -> dict[str, Any]:
+    """Add/remove targets, list saved channels or run once to save snapshots. First channel is the owner."""
+    from tubescout.watch import watch
+
+    return watch(action, targets, limit)
 
 
 def run_stdio() -> None:

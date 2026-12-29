@@ -238,10 +238,12 @@ class YoutubeEngine:
             raise ValidationError("Batch lookup supports at most 50 videos.")
         parsed_targets = [validate_video_target(target) for target in targets]
         video_ids = [parsed.video_id or "" for parsed in parsed_targets]
-        api_details = self._lookup_api_video_details(video_ids)
-        results: list[VideoDetails] = []
+        api_details = self._lookup_api_video_details(list(dict.fromkeys(video_ids)))
+        results: dict[str, VideoDetails] = {}
         for parsed in parsed_targets:
             video_id = parsed.video_id or ""
+            if video_id in results:
+                continue
             stats = api_details.get(video_id)
             info: dict[str, Any] | None = None
             if not stats or _api_details_incomplete(stats):
@@ -250,8 +252,8 @@ class YoutubeEngine:
                 except EngineError:
                     if not stats:
                         raise
-            results.append(_video_details_from_sources(video_id, parsed.canonical_url, info, stats))
-        return results
+            results[video_id] = _video_details_from_sources(video_id, parsed.canonical_url, info, stats)
+        return [results[video_id] for video_id in video_ids]
 
     def fetch_transcript(
         self,

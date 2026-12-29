@@ -86,6 +86,7 @@ class VideoDelta:
     comments_delta: int | None
     previous_views: int | None
     current_views: int | None
+    first_seen: bool = False
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)

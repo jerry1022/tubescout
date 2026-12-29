@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import os
 import sqlite3
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from tubescout.models import ChannelStats, SnapshotResult, VideoDelta, VideoMetrics
@@ -24,9 +24,7 @@ def resolve_db_path(db_path: str | Path | None = None) -> Path:
 
 def ensure_db_file(path: Path) -> Path:
     path = path.expanduser()
-    path.parent.mkdir(parents=True, exist_ok=True)
-    if os.name != "nt":
-        os.chmod(path.parent, 0o700)
+    path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
     if not path.exists():
         path.touch()
     if os.name != "nt":
@@ -146,15 +144,24 @@ def save_snapshot(channel: ChannelStats, db_path: str | Path | None = None) -> S
 
 
 def delta_against_latest(
-    channel: ChannelStats, db_path: str | Path | None = None
+    channel: ChannelStats, db_path: str | Path | None = None, *, weekly: bool = False
 ) -> SnapshotResult | None:
-    """Compare live channel metrics with the most recent stored snapshot."""
+    """Compare against the latest observation or the one closest to seven days ago."""
     path = resolve_db_path(db_path)
     if not path.exists():
         return None
     channel_id = channel.channel_id or channel.handle or channel.url
     with connect(path) as connection:
-        latest = _latest_snapshot(connection, channel_id)
+        now = datetime.now(timezone.utc).replace(microsecond=0)
+        if weekly:
+            latest = connection.execute(
+                """SELECT id, captured_at, subscriber_count FROM channel_snapshots
+                   WHERE channel_id = ? AND captured_at <= ?
+                   ORDER BY abs(julianday(captured_at) - julianday(?)), id DESC LIMIT 1""",
+                (channel_id, now.isoformat(), (now - timedelta(days=7)).isoformat()),
+            ).fetchone()
+        else:
+            latest = _latest_snapshot(connection, channel_id)
         if not latest:
             return None
         previous_videos = _videos_for_snapshot(connection, latest["id"])
@@ -163,7 +170,7 @@ def delta_against_latest(
             subscriber_delta = channel.subscriber_count - int(latest["subscriber_count"])
         return SnapshotResult(
             snapshot_id=int(latest["id"]),
-            captured_at=latest["captured_at"],
+            captured_at=now.isoformat(),
             channel=channel,
             previous_captured_at=latest["captured_at"],
             subscriber_delta=subscriber_delta,
@@ -286,6 +293,7 @@ def _compute_deltas(
                     likes_delta=None,
                     comments_delta=None,
                     previous_views=None,
+                    first_seen=True,
                     current_views=video.view_count,
                 )
             )

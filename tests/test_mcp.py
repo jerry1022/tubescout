@@ -23,6 +23,8 @@ def test_mcp_tool_registration_and_execution(
             tools = await client.list_tools()
             names = {tool.name for tool in tools}
             assert names == {
+                "channel_watchlist",
+                "creator_studio",
                 "channel_stats",
                 "search_videos",
                 "compare_channels",
@@ -39,6 +41,7 @@ def test_mcp_tool_registration_and_execution(
             }
             by_name = {tool.name: tool for tool in tools}
             for name in (
+                "creator_studio",
                 "channel_stats",
                 "search_videos",
                 "compare_channels",
@@ -60,6 +63,10 @@ def test_mcp_tool_registration_and_execution(
             assert snapshot_annotations is not None
             assert _annotation_flag(snapshot_annotations, "read_only_hint", "readOnlyHint") is False
 
+            research = await client.call_tool("creator_studio", {"targets": ["@demo", "@rival"]})
+            assert research.data["shorts"]["samples"] == 3
+            saved = await client.call_tool("channel_watchlist", {"action": "add", "targets": ["@demo"]})
+            assert saved.data["targets"] == ["@demo"]
             stats = await client.call_tool("channel_stats", {"target": "@demo"})
             assert stats.data["handle"] == "@demo"
             assert stats.data["shorts_stats"]["median_views"] == 1000
@@ -100,6 +107,8 @@ def test_mcp_tool_registration_and_execution(
             assert not attacker_db.exists()
 
             snap = await client.call_tool("snapshot_channel", {"target": "@demo"})
+            cached = await client.call_tool("creator_studio", {"targets": ["@demo"], "offline": True})
+            assert "@demo" in cached.data["snapshots"]
             assert snap.data["snapshot_id"] == 1
             assert (tmp_path / "mcp.db").exists()
 

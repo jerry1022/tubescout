@@ -2,6 +2,40 @@
 
 All notable changes to TubeScout are documented in this file.
 
+## [0.5.0] - 2026-12-25
+
+### Creator research
+
+- Compare title patterns, weekday performance and rival topic gaps with `tubescout studio @owner @rival --html > studio.html`. The Traditional Chinese board lets you filter videos, shortlist ideas and export a text plan.
+- Use `--offline` to read each channel's latest saved snapshot without contacting YouTube. Check the individual capture times before comparing channels.
+- Use the new MCP tools `creator_studio` and `channel_watchlist`.
+
+### Tracking and replay
+
+- Build a local watchlist with `tubescout watch add @owner @rival`. Run `tubescout watch run` to refresh it and save snapshots.
+- Use `tubescout replay @owner > replay.html` to explore changes in video rankings over time. Daily rates need two observations at least an hour apart. Changes in rates need three.
+- The release includes the growth dashboard, weekly snapshot improvements and viewer idea rankings introduced in the v0.4.0 milestone.
+
+Reports use public samples. Title matches and weekday medians are descriptive and do not establish causation.
+
+## [0.4.0] - 2026-12-25
+
+### Added
+
+- Explore growth with a sortable, offline dashboard. Run `tubescout report @handle --html > radar.html` and open the file locally. Add `--lang zh-TW` for Traditional Chinese.
+- Rank recurring viewer questions by frequency and likes with `tubescout comments VIDEO_ID --ideas`.
+- Read daily view changes in weekly reports and access the new `growth` and `ideas` fields from MCP.
+
+### Changed
+
+- Weekly reports compare against the snapshot closest to seven days ago. The interval may vary. Save daily snapshots with `tubescout snapshot @handle`. Rates require comparable counts at least an hour apart.
+- Channel comparisons fetch up to three channels concurrently. Batch video requests reuse results for duplicate IDs while preserving input order.
+
+### Fixed
+
+- Missing engagement counts are distinguished from videos absent in the comparison snapshot.
+- Saving a database preserves permissions on existing parent directories.
+
 ## [0.3.0] - 2026-12-22
 
 ### Added

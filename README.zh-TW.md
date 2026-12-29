@@ -184,3 +184,61 @@ uv build
 ## 授權
 
 MIT，見 [LICENSE](LICENSE)。
+
+## 成長雷達與留言選題
+
+```bash
+uv run tubescout snapshot @handle
+# 至少一小時後再執行報表，建議每天保存一次快照
+uv run tubescout report @handle --lang zh-TW --html > radar.html
+uv run tubescout comments dQw4w9wgGcQ --ideas --limit 100
+```
+
+週報選最接近七天前的快照，實際間隔可能超過或短於七天。日均增量是兩次觀看數之差除以經過天數。未滿一小時、缺值或沒有共同影片時不推算。首次出現在比較樣本中的影片不一定是新上架。HTML 可離線篩選影片類型、點欄名排序。點影片連結需連網。
+
+選題榜只使用這次抓到的觀眾提問，統一全半形、英文大小寫、空白與常見句尾標點後，依次數、已知按讚總數排序。語意相似但用字不同的問題會分開列出。MCP 的 weekly_report 回傳 growth，video_comments 回傳 ideas。
+
+## 離線成長回放
+
+```bash
+uv run tubescout replay @handle > replay.html
+uv run tubescout replay @handle --limit 60 --json
+```
+
+使用已存的頻道代號或 UC ID。預設從最新 30 筆快照往回選，保留相隔至少一小時的時間點。
+開啟 HTML 後可播放、拖曳時間軸、篩選影片類型。總觀看顯示當期樣本，日均增量需要兩次觀測，
+加速榜需要三次。若日均增量由 100 增至 350，加速榜就顯示 +250。缺少資料不補零。
+資料完全來自本機，如需分享 HTML，請注意檔案內含這段期間的影片標題、ID 與觀看紀錄。
+
+## 選題研究與多頻道追蹤
+
+```bash
+uv run tubescout studio @mychannel @rival1 @rival2 --limit 30
+uv run tubescout watch add @mychannel @rival1 @rival2
+uv run tubescout watch list
+uv run tubescout watch run --limit 30
+uv run tubescout watch remove @rival2
+```
+
+第一個頻道為主頻道，可另加五個競品。可只分析自己。兩個命令皆支援 `--json`。
+追蹤清單存於快照資料庫，`watch run` 每次手動執行一次，保存快照並產生選題報告。
+移除頻道保留歷史快照。部分更新失敗時仍輸出其他頻道的結果，結束碼為 1。
+主頻道失敗時跳過選題報告。MCP 提供 `creator_studio` 和 `channel_watchlist`。
+
+- Shorts 與長影片分開計算。依公開上架日期統計各星期的觀看中位數，同一星期幾至少兩支才參與排名。
+- 比較有無數字、問號、重複關鍵詞的觀看中位數和樣本數。中文以 2–4 字片段近似，英文統一大小寫。
+- 競品同類至少三筆有效觀看數且中位數大於零，才列出達兩倍中位數且主頻道同類樣本未出現的標題詞，附原片連結。
+- 標題詞可能只代表用字不同。樣本無法證明整個頻道沒做過該主題。累積觀看受片齡等因素影響，不能推斷因果或最佳發片時刻。
+
+## 互動選題工作室
+
+```bash
+# 直接抓公開資料，或使用既有的 snapshot / watch run 紀錄
+uv run tubescout studio @mychannel @rival --html > studio.html
+uv run tubescout studio @mychannel @rival --offline --html > saved.html
+```
+
+離線模式只讀取各頻道最新快照，缺少資料時直接提示，不連網。可用 `--db` 指定既有資料庫。
+各頻道擷取時間可能不同，請展開「快照時間」核對。MCP 的 creator_studio 也支援 offline=true。
+HTML 內可搜尋競品標題詞、比較星期與標題特徵，跨格式收藏題目並改寫構想。
+收藏內容僅保留在目前頁面，關閉前請匯出文字企劃清單。分享報表前請留意其中的頻道和影片資料。
