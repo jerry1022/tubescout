@@ -2,6 +2,10 @@
 
 All notable changes to TubeScout are documented in this file.
 
+## [1.5.0] - 2026-12-29
+
+- Ship a trilingual installable dashboard, research API, durable jobs and batch MCP
+
 ## [1.4.0] - 2026-12-29
 
 - Explore channel networks, rival recommendations and question demand

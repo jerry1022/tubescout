@@ -76,3 +76,36 @@ def test_universe(tmp_path, monkeypatch):
     assert data["edges"][0]["similarity"] == 1
     assert len(data["rivals"]) == 1 and data["demand"][0]["titles"] == 0
     assert "<script>" not in universe.chart(data)
+
+
+def test_jobs(tmp_path, monkeypatch):
+    from tubescout import jobs
+    from tubescout.watch import watch
+
+    db = tmp_path / "jobs"
+    watch("add", ["@demo"], db=db)
+    jobs.jobs(db, True)
+    assert len(jobs.jobs(db, True)) == 1
+    monkeypatch.setattr(jobs, "refresh", lambda *_: 1 / 0)
+    jobs.step(db)
+    assert jobs.jobs(db)[0]["state"] == "pending"
+    with connect(db) as c:
+        c.execute("UPDATE jobs SET state='running',ready=0")
+    jobs.jobs(db, recover=True)
+    monkeypatch.setattr(jobs, "refresh", lambda *_: sample_channel())
+    jobs.step(db)
+    assert jobs.jobs(db)[0]["state"] == "done"
+
+
+def test_pwa(tmp_path):
+    from starlette.testclient import TestClient
+
+    from tubescout.web import application
+
+    db = tmp_path / "pwa"
+    save_snapshot(sample_channel(), db)
+    with TestClient(application(db), base_url="http://localhost") as client:
+        for asset in ("app", "manifest.webmanifest", "192.png", "512.png", "sw.js"):
+            assert client.get("/" + asset).status_code == 200
+        assert client.post("/api/v1/refresh").status_code == 403
+        assert client.get("/api/v1/summary?channel=@demo").json()["network"]["nodes"]

@@ -80,7 +80,11 @@ def application(db=None):
         except (sqlite3.Error, OSError):
             return PlainTextResponse("Snapshot storage unavailable", 503)
 
+    from tubescout.platform_api import platform
+
+    lifespan, extra = platform(db, lock)
     return Starlette(
-        routes=[Route("/", index), Route("/api/{action}", api, methods=["GET", "POST"])],
+        lifespan=lifespan,
+        routes=[*extra, Route("/", index), Route("/api/{action}", api, methods=["GET", "POST"])],
         middleware=[Middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1"])],
     )

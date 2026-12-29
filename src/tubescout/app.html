@@ -1,0 +1,86 @@
+<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="manifest" href="/manifest.webmanifest"><meta name="theme-color" content="#102f33">
+<title>TubeScout · Orbit</title>
+<style>
+*{box-sizing:border-box}body{max-width:1100px;margin:auto;padding:3%;background:#f4f6ef;color:#102f33;font:16px/1.55 system-ui}
+header,nav,form{display:flex;align-items:center;gap:8px;flex-wrap:wrap}header{justify-content:space-between}
+a{color:inherit}h1{font-size:clamp(28px,5vw,54px);letter-spacing:-.04em;margin:16px 0}
+section,article{padding:18px;background:white;border-radius:18px;margin:16px 0;overflow:auto;overflow-wrap:anywhere}
+button,input,select{padding:10px 14px;font:inherit;border-radius:12px;border:1px solid #c4d5c9;background:white;color:inherit}
+input{min-width:0;flex:1}button{cursor:pointer}button:hover,button.active,article:target{background:#bbf58a}
+table{width:100%;border-spacing:4px;font-variant-numeric:tabular-nums}td,th{padding:8px;min-width:65px;text-align:left;border-bottom:1px solid #d7dfd5}
+td:first-child{min-width:160px;max-width:320px}svg{display:block;margin:auto}small{color:#506d61}pre{white-space:pre-wrap;overflow-wrap:anywhere}
+</style>
+<header><a href="/"><b>◉ TubeScout</b></a><select id="locale"><option value="0">繁體中文</option><option value="1">English</option><option value="2">日本語</option></select></header>
+<h1></h1><nav></nav><p role="status"></p><main></main>
+<script>
+const $=q=>document.querySelector(q),main=$('main'),statusLine=$('[role=status]'),locale=$('#locale');
+locale.value=localStorage.locale||'0';
+const t=s=>s.split('|')[+locale.value],pages=['影片對戰|Video battle|動画比較','題材熱圖|Topic heatmap|トピック','頻道宇宙|Channel universe|チャンネルマップ','創作實驗室|Creator lab|制作ラボ','追蹤與更新|Watchlist & jobs|更新と登録'];
+let page=0,data,serial=0;
+function add(parent,tag,text){let el=document.createElement(tag);el.textContent=text??'—';parent.append(el);return el}
+async function api(url,post=false){
+ let res=await fetch('/api/'+url,post?{method:'POST',headers:{'x-tubescout':'1'}}:{});
+ if(!res.ok)throw Error((await res.text()).slice(0,200));return res.json()
+}
+function table(labels){
+ const table=add(add(main,'section',''),'table',''),head=add(table,'tr','');
+ for(let label of labels)add(head,'th',label);
+ return values=>{let tr=add(table,'tr','');return values.map(v=>add(tr,'td',v))}
+}
+function form(labels,submit,callback){
+ let f=add(main,'form',''),fields=labels.map(s=>{let i=add(f,'input','');i.placeholder=t(s);return i});
+ let btn=add(f,'button',t(submit));f.onsubmit=async e=>{e.preventDefault();btn.disabled=true;
+ try{await callback(...fields.map(i=>i.value.trim()))}catch(e){statusLine.textContent=e.message}finally{btn.disabled=false}}
+}
+async function render(){
+ let id=++serial;
+ document.documentElement.lang=['zh-Hant','en','ja'][+locale.value];
+ $('h1').textContent=t(pages[page]);$('nav').replaceChildren();main.replaceChildren();statusLine.textContent='';
+ pages.forEach((s,i)=>{let b=add($('nav'),'button',t(s));b.className=i===page?'active':'';b.onclick=()=>{page=i;render()}});
+ try{
+ if(page===4){
+ form(['@頻道|@channel|@チャンネル'],'加入|Add|追加',async key=>{await api('add?channel='+encodeURIComponent(key),true);render()});
+ let state=await api('status');if(serial!==id)return;
+ for(let key of state.targets){let p=add(main,'p',key+' ');add(p,'button','×').onclick=async()=>{await api('remove?channel='+encodeURIComponent(key),true);render()}}
+ add(main,'button',t('排程更新|Queue refresh|更新を予約')).onclick=async()=>{await api('v1/refresh',true);render()};
+ let jobs=await api('v1/jobs');if(id!==serial)return;
+ let row=table(['#',t('頻道|Channel|チャンネル'),t('狀態|Status|状態'),t('次數|Attempts|試行')]);
+ jobs.forEach(j=>row([j.id,j.target,t(({done:'完成|Done|完了',pending:'等待|Pending|待機',running:'執行|Running|実行中',failed:'失敗|Failed|失敗',cancelled:'取消|Cancelled|取消'})[j.state]),j.attempts]));
+ if(jobs.some(j=>['pending','running'].includes(j.state)))setTimeout(()=>{if(id===serial&&!$('input').value)render()},3000);
+ return}
+ if(page===3){
+ form(['題材|Idea|テーマ','影片 ID|Video ID|動画 ID','搜尋對手|Rival search|競合検索'],'分析|Analyze|分析',async(idea,video,query)=>{
+ let params=new URLSearchParams({idea,query});if(video)params.append('video',video);
+ let result=await api('v1/research?'+params,true);if(serial!==id)return;
+ main.querySelectorAll('section').forEach(e=>e.remove());
+ for(let value of [result.lab,result.network.rivals,result.network.demand])if(value)add(add(main,'section',''),'pre',JSON.stringify(value,null,2))
+ });return}
+ data=await api('v1/summary');if(id!==serial)return;
+ if(page===2){
+ add(main,'p',t('圓越大訂閱越多，綠色成長、橘色下降、灰色持平或未知。點選查看影片。|Size shows subscribers. Green rises, orange falls, grey is flat or unknown. Select for videos.|大きさは登録者数。緑は増加、橙は減少、灰は横ばいか不明。選択で動画へ。'));
+ main.insertAdjacentHTML('beforeend',data.chart);return}
+ if(page===1){
+ add(main,'small',t('↗ 更多頻道採用 · ◎ 跨語言機會（依文字推測，非地區）|↗ Spreading · ◎ Script gap, not geography|↗ 拡散 · ◎ 文字種の差、地域は不明'));
+ let row=table([t('題材|Topic|テーマ'),...data.trends.weeks.map(w=>w.slice(5))]);
+ for(let r of data.trends.heatmap){let cells=row([(r.gap?'◎ ':'')+(r.spreading?'↗ ':'')+r.topic,...r.counts]);
+ cells.slice(1).forEach((c,i)=>{c.title=r.channels[i].join(', ');c.style.background='hsl(145 58% '+(97-40*r.counts[i]/Math.max(...r.counts))+'%)'})}
+ return}
+ let rows=data.discovery.battle;
+ form(['搜尋標題或頻道|Filter title or channel|タイトル検索'],'篩選|Filter|絞り込み',q=>draw(q));
+ function draw(q){main.querySelector('section')?.remove();
+ let row=table([t('★ 小頻道爆款|★ Breakout|★ 急上昇'),'Δ/h','1h','6h','24h','72h',t('中位倍數|Median ×|中央値比'),t('互動 %|Engagement %|反応率 %')]);
+ for(let r of rows.filter(r=>(r.title+r.channel).toLowerCase().includes(q.toLowerCase()))){
+ let cells=row([(data.discovery.breakouts.includes(r.video)?'★ ':'')+r.title,r.hourly,...Object.values(r.milestones).map(p=>p?.views),r.outlier,r.engagement_pct]);
+ add(cells[0],'br','');add(cells[0],'small',r.channel);
+ let pts=r.curve.filter(p=>p.hours!==null&&p.hours>=0);
+ if(pts.length>1){let x=Math.max(1,...pts.map(p=>p.hours)),y=Math.max(1,...pts.map(p=>p.views));
+ let svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('viewBox','0 0 160 40');
+ let line=document.createElementNS(svg.namespaceURI,'polyline');line.setAttribute('points',pts.map(p=>[p.hours*158/x,39-p.views*38/y].join(',')).join(' '));line.setAttribute('fill','none');line.setAttribute('stroke','#147654');line.setAttribute('stroke-width','2');svg.append(line);cells[0].append(svg)}
+ }}
+ draw('')
+ }catch(e){if(id===serial)statusLine.textContent=t('請確認服務與快照，前往追蹤與更新。|Check server and saved snapshots in Watchlist.|サーバーと登録の更新を確認してください。')+' '+e.message}
+}
+locale.onchange=()=>{localStorage.locale=locale.value;render()};render();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js')
+</script></html>

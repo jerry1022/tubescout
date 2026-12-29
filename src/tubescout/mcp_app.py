@@ -274,3 +274,12 @@ def creator_lab(targets: list[str], idea: str, videos: list[str] | None = None) 
     from tubescout.lab import lab, prompt
 
     return prompt(lab(targets, idea, videos))
+
+
+@mcp.tool(annotations=READ_ONLY)
+def research_batch(targets: list[str], idea: str | None = None, videos: list[str] | None = None,
+                   query: str | None = None) -> dict[str, Any]:
+    """Combine discovery, trends, rivals and creator lab. Videos and query opt into public network reads."""
+    from tubescout.platform_api import research_batch as batch
+
+    return batch(targets, idea, videos, query)
