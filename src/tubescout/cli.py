@@ -647,3 +647,14 @@ def discovery(targets: list[str], video: list[str] | None = None, ceiling: int =
         typer.echo(dumps(discover(targets, video, ceiling, db)))
     except ValueError as exc:
         _fail(exc)
+
+
+@app.command()
+def heatmap(targets: list[str], db: str | None = None):
+    """Eight publication weeks, channel diffusion and cross-script gaps."""
+    from tubescout.topics import topics
+
+    try:
+        typer.echo(dumps(topics(targets, db)))
+    except ValueError as exc:
+        _fail(exc)

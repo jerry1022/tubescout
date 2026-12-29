@@ -2,6 +2,10 @@
 
 All notable changes to TubeScout are documented in this file.
 
+## [1.2.0] - 2026-12-29
+
+- Map weekly topic diffusion and multilingual opportunities
+
 ## [1.1.0] - 2026-12-29
 
 - Track launch curves, small-channel breakouts and video battles

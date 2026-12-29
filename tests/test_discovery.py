@@ -21,3 +21,17 @@ def test_launch(tmp_path):
     a, b = report["battle"][:2]
     assert a["hourly"] == 1 and a["milestones"]["6"]["views"] == 3406
     assert not b["milestones"]["1"] and not a["milestones"]["24"]
+
+
+def test_topics(tmp_path):
+    from tubescout.topics import topics
+
+    db = tmp_path / "b"
+    for i in (1, 2):
+        c = sample_channel(i)
+        v = c.shorts[0]
+        v.video_id = str(i)
+        v.title = "AI travel" if i == 1 else "人工智慧の旅"
+        save_snapshot(c, db)
+    row = next(r for r in topics(["@demo", "@rival"], db)["heatmap"] if r["topic"] == "ai")
+    assert row["counts"][-1] == 2 and row["spreading"] and row["gap"]

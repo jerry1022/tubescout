@@ -309,3 +309,5 @@ GitHub Release with checksums. It does not publish to PyPI.
 ### Viral discovery
 
 Run `tubescout discovery @demo @rival` on saved snapshots. Repeat `--video ID` for a battle. Hits require at least one view per subscriber and twice the same-format median. Launch points show the closest observation within 25% of age (maximum two hours), from up to 500 snapshots. Hourly change uses the last two known counts.
+
+Run `tubescout heatmap @demo @rival` for eight Monday-based publication weeks ending at the newest sampled upload. Spreading requires growth to two or more channels. Gaps flag rising Latin/kana-title counts (two weeks vs preceding two, minimum two uploads) with at most one recent Han-only title. Mixed scripts, incomplete weeks and limited samples can mislead. The Python topics function accepts extra aliases by subject.
