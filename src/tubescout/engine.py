@@ -611,6 +611,7 @@ class YoutubeEngine:
                     like_count=_safe_int(entry.get("like_count")),
                     comment_count=_safe_int(entry.get("comment_count")),
                     duration_seconds=duration,
+                    published_at=_iso_from_timestamp(_safe_int(entry.get("timestamp"))),
                     upload_date=_normalize_date(entry.get("upload_date") or entry.get("release_date"))
                     or _date_from_timestamp(entry.get("timestamp") or entry.get("release_timestamp")),
                     channel_id=entry.get("channel_id"),
@@ -676,6 +677,7 @@ class YoutubeEngine:
             link_match = RSS_LINK_RE.search(block)
             by_id[video_id_match.group(1)] = {
                 "view_count": _safe_int(views_match.group(1) if views_match else None),
+                "published_at": published_match.group(1) if published_match else None,
                 "upload_date": _normalize_date(published_match.group(1)[:10] if published_match else None),
                 "url": link_match.group(1) if link_match else None,
             }
@@ -685,6 +687,7 @@ class YoutubeEngine:
                 continue
             if video.view_count is None and extra.get("view_count") is not None:
                 video.view_count = extra["view_count"]
+            video.published_at = video.published_at or extra.get("published_at")
             if video.upload_date is None and extra.get("upload_date"):
                 video.upload_date = extra["upload_date"]
             href = extra.get("url") or ""
@@ -740,6 +743,7 @@ class YoutubeEngine:
                     title=str(snippet.get("title") or video_id),
                     url=f"https://www.youtube.com/watch?v={video_id}",
                     content_type="long",
+                    published_at=snippet.get("publishedAt"),
                     upload_date=_normalize_date((snippet.get("publishedAt") or "")[:10]),
                     channel_id=snippet.get("channelId"),
                     channel_title=snippet.get("channelTitle"),
@@ -775,6 +779,7 @@ class YoutubeEngine:
                         "like_count": _safe_int(statistics.get("likeCount")),
                         "comment_count": _safe_int(statistics.get("commentCount")),
                         "duration_seconds": duration,
+                        "published_at": snippet.get("publishedAt"),
                         "upload_date": _normalize_date((snippet.get("publishedAt") or "")[:10]),
                         "channel_id": snippet.get("channelId"),
                         "channel_title": snippet.get("channelTitle"),
@@ -1054,6 +1059,7 @@ def _stats_from_ytdlp(info: dict[str, Any]) -> dict[str, Any]:
         "like_count": _safe_int(info.get("like_count")),
         "comment_count": _safe_int(info.get("comment_count")),
         "duration_seconds": _safe_int(info.get("duration")),
+        "published_at": _iso_from_timestamp(_safe_int(info.get("timestamp"))),
         "upload_date": _normalize_date(info.get("upload_date")),
         "channel_id": info.get("channel_id"),
         "channel_title": info.get("channel") or info.get("uploader"),
@@ -1062,6 +1068,7 @@ def _stats_from_ytdlp(info: dict[str, Any]) -> dict[str, Any]:
 
 
 def _apply_stats(video: VideoMetrics, stats: dict[str, Any]) -> None:
+    video.published_at = stats.get("published_at") or video.published_at
     if stats.get("title"):
         video.title = str(stats["title"])
     for field in ("view_count", "like_count", "comment_count", "duration_seconds"):

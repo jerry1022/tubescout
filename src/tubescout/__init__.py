@@ -1,3 +1,3 @@
 """TubeScout: zero-key YouTube and Shorts competitor analytics."""
 
-__version__ = "1.0.0"
+__version__ = "1.1.0"

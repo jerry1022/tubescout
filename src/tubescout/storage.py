@@ -243,6 +243,7 @@ def _video_from_payload(item: dict) -> VideoMetrics:
         like_count=item.get("like_count"),
         comment_count=item.get("comment_count"),
         duration_seconds=item.get("duration_seconds"),
+        published_at=item.get("published_at"),
         upload_date=item.get("upload_date"),
         channel_id=item.get("channel_id"),
         channel_title=item.get("channel_title"),

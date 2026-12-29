@@ -2,6 +2,10 @@
 
 All notable changes to TubeScout are documented in this file.
 
+## [1.1.0] - 2026-12-29
+
+- Track launch curves, small-channel breakouts and video battles
+
 ## [1.0.0] - 2026-12-29
 
 - Export multi-channel reports as CSV or five-sheet Excel workbooks. Includes the dashboard, monitoring, thumbnail and creator tools introduced since 0.5.0, plus automated GitHub releases.

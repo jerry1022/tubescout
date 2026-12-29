@@ -636,3 +636,14 @@ def export(
             typer.echo(f"{key}: {reason}", err=True)
     except (ValueError, OSError, sqlite3.Error) as exc:
         _fail(exc)
+
+
+@app.command()
+def discovery(targets: list[str], video: list[str] | None = None, ceiling: int = 50000, db: str | None = None):
+    """Find small-channel hits or compare repeated --video IDs from saved snapshots."""
+    from tubescout.discovery import discover
+
+    try:
+        typer.echo(dumps(discover(targets, video, ceiling, db)))
+    except ValueError as exc:
+        _fail(exc)
