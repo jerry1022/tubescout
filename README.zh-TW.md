@@ -248,3 +248,23 @@ uv run tubescout studio @mychannel @rival --offline --html > saved.html
 各頻道擷取時間可能不同，請展開「快照時間」核對。MCP 的 creator_studio 也支援 offline=true。
 HTML 內可搜尋競品標題詞、比較星期與標題特徵，跨格式收藏題目並改寫構想。
 收藏內容僅保留在目前頁面，關閉前請匯出文字企劃清單。分享報表前請留意其中的頻道和影片資料。
+
+## 1.0 監控與分析指南
+
+```bash
+uv run tubescout serve
+# 瀏覽 http://127.0.0.1:8787，加入自己的頻道及競品，按更新快照
+uv run tubescout monitor --interval 3600 --visual
+uv run tubescout radar @mychannel @rival --floor 100
+uv run tubescout ideas @mychannel @rival --video VIDEO_ID --query 攝影
+uv run tubescout thumbnails @mychannel --channel --limit 5
+uv run tubescout export @mychannel @rival -o report.xlsx
+```
+
+- 儀表板只供單人本機使用，沒有帳號驗證。Docker 可用 `docker compose up --build` 啟動，加入頻道後執行 `docker compose --profile monitor up -d` 啟動每小時更新，資料存入具名卷。勿將服務公開到網路。
+- 命令列 monitor 預設執行一次。加上 --interval 後程序需持續運作，最短 300 秒。快取預設 3600 秒，--ttl 0 強制更新。watch run 也可加 --ttl 秒數，僅更新過期頻道。失敗時 429、503 或逾時最多重試兩次。
+- 相隔一小時以上的兩筆快照可算日均增量，三筆可看加速度。最近日均增量至少達門檻且為上段兩倍稱為爆發，若之前曾達門檻再降至一半，則標為二次成長。首次觀測不等於上片。互動率採各影片（讚＋留言）除以觀看的中位數。覆蓋率表示當期有可比較觀看數的影片比例。
+- 雷達顯示樣本標題變化及前後增量、熱門詞的加速與降溫。縮圖僅存分析結果和像素指紋。編碼差異可能被判為換圖，中央邊緣占比只是構圖參考。--visual 會在更新時檢查各類前三支。縮圖和標題都只能從開始記錄後比較。
+- 選題分數由相對觀看（40）、重複出現（15）、成長（15）、觀眾提問（20）及搜尋建議（10）組成。缺資料不加分。字幕取前三秒內開始的完整片段，情緒採中英關鍵字規則。可指定最多五個 --video。--prompt 產生企劃提示，MCP 的 creator_brief 由用戶端模型生成企劃。請先確認可分享其中的公開留言。
+- 推播預設關閉。設定環境變數 TUBESCOUT_TELEGRAM_TOKEN、TUBESCOUT_TELEGRAM_CHAT 或 TUBESCOUT_DISCORD_WEBHOOK，明確加入 --notify telegram 或 --notify discord 才會發送。每次最多六筆事件，同一平台、頻道、影片和事件成功送達後冷卻 24 小時。請勿提交憑證。
+- CSV 匯出影片資料。Excel 另有頻道、趨勢、標題變化與缺失資料表。MCP 新工具有 batch_radar、opportunity_radar 及 thumbnail_history。

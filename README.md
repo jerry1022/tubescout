@@ -298,3 +298,10 @@ or TUBESCOUT_DISCORD_WEBHOOK, in the process environment. Add --notify telegram 
 only when ready to send sampled titles, IDs and channel names. One message per destination per cycle,
 up to six events, with a 24-hour cooldown per destination/channel/video/event after successful delivery.
 Changing the chat within the same destination type does not reset the cooldown.
+
+## 1.0 exports and releases
+Use `tubescout export @owner @rival -o report.xlsx` or the dashboard download links.
+CSV contains videos only. Excel includes channels, videos, trends, observed edits and issues.
+The CLI refuses to overwrite a file. The Release workflow validates stable version tags against
+pyproject.toml and main ancestry, runs lint and tests, builds distributions and publishes a
+GitHub Release with checksums. It does not publish to PyPI.
