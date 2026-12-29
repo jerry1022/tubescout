@@ -59,7 +59,10 @@ def authorize(path):
         )
         flow = InstalledAppFlow.from_client_config(
             {"installed": desktop},
-            scopes=["https://www.googleapis.com/auth/yt-analytics.readonly"],
+            scopes=[
+                "https://www.googleapis.com/auth/yt-analytics.readonly",
+                "https://www.googleapis.com/auth/youtube.readonly",
+            ],
             autogenerate_code_verifier=True,
         )
         credentials = flow.run_local_server(
@@ -79,13 +82,14 @@ def reports(session, start, end, video=None):
         raise ValueError("Invalid date range")
     base = dict(ids="channel==MINE", startDate=start, endDate=end)
     if video:
-        base["filters"] = "video==" + validate_video_target(video).video_id
+        video = validate_video_target(video).video_id
+        base["filters"] = "video==" + video
 
     def query(dimensions, metrics, **options):
         try:
             response = session.get(
                 "https://youtubeanalytics.googleapis.com/v2/reports",
-                params=dict(base, dimensions=dimensions, metrics=metrics, **options),
+                params=dict(base, metrics=metrics, **({"dimensions": dimensions} if dimensions else {}), **options),
                 timeout=25,
                 allow_redirects=False,
             )
@@ -97,12 +101,17 @@ def reports(session, start, end, video=None):
         except Exception:
             raise ValueError(f"Analytics unavailable for {dimensions}. Check consent, dates and ownership.") from None
 
+    metrics = "views,averageViewDuration,averageViewPercentage"
+    if video:
+        performance = [dict(row, video=video) for row in query(None, metrics)]
+    else:
+        performance = query("video", metrics, sort="-views", maxResults=50)
     return dict(
         start=start,
         end=end,
         video=video,
-        performance=query("video", "views,averageViewDuration,averageViewPercentage", sort="-views", maxResults=50),
-        traffic=query("insightTrafficSourceType", "views", sort="-views"),
+        performance=performance,
+        traffic=sorted(query("insightTrafficSourceType", "views"), key=lambda r: -r["views"]),
         retention=query("elapsedVideoTimeRatio", "audienceWatchRatio") if video else [],
     )
 

@@ -684,7 +684,7 @@ class YoutubeEngine:
     def _fill_from_rss(self, channel_id: str | None, videos: list[VideoMetrics]) -> None:
         if not channel_id or not CHANNEL_ID_RE.fullmatch(channel_id):
             return
-        if not any(video.view_count is None or video.upload_date is None for video in videos):
+        if not any(v.view_count is None or v.upload_date is None or not v.published_at for v in videos):
             return
         rss_url = f"https://{YOUTUBE_RSS_HOST}/feeds/videos.xml?channel_id={channel_id}"
         parsed = urllib.parse.urlparse(rss_url)
