@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import sqlite3
+from contextlib import closing
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -85,7 +86,7 @@ def save_snapshot(channel: ChannelStats, db_path: str | Path | None = None) -> S
     channel_id = channel.channel_id or channel.handle or channel.url
     payload = json.dumps(channel.to_dict(), ensure_ascii=False)
 
-    with connect(path) as connection:
+    with closing(connect(path)) as connection, connection:
         previous = _latest_snapshot(connection, channel_id)
         cursor = connection.execute(
             """
@@ -154,7 +155,7 @@ def delta_against_latest(
     if not path.exists():
         return None
     channel_id = channel.channel_id or channel.handle or channel.url
-    with connect(path) as connection:
+    with closing(connect(path)) as connection, connection:
         now = datetime.now(timezone.utc).replace(microsecond=0)
         if weekly:
             latest = connection.execute(
@@ -187,7 +188,7 @@ def load_latest_snapshot(
     path = resolve_db_path(db_path)
     if not path.exists():
         return None
-    with connect(path) as connection:
+    with closing(connect(path)) as connection, connection:
         row = _latest_snapshot(connection, channel_id)
         if not row:
             return None
@@ -201,7 +202,7 @@ def load_previous_snapshot(
     path = resolve_db_path(db_path)
     if not path.exists():
         return None
-    with connect(path) as connection:
+    with closing(connect(path)) as connection, connection:
         rows = connection.execute(
             """
             SELECT captured_at, payload_json
