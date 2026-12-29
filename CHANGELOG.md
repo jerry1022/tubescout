@@ -2,6 +2,10 @@
 
 All notable changes to TubeScout are documented in this file.
 
+## [0.7.0] - 2026-12-29
+
+- Rank opportunities using viewer demand, competitor performance, suggestions and growth. Analyze opening captions and sentiment, then use the creator_brief MCP prompt for production plans.
+
 ## [0.6.0] - 2026-12-29
 
 - Track breakouts, revivals, topic trends and engagement across channels. Reuse recent watchlist snapshots with --ttl.

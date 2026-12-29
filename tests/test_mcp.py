@@ -21,11 +21,13 @@ def test_mcp_tool_registration_and_execution(
     async def _run() -> None:
         async with Client(mcp) as client:
             tools = await client.list_tools()
+            assert "creator_brief" in {p.name for p in await client.list_prompts()}
             names = {tool.name for tool in tools}
             assert names == {
                 "channel_watchlist",
                 "creator_studio",
                 "batch_radar",
+                "opportunity_radar",
                 "channel_stats",
                 "search_videos",
                 "compare_channels",
@@ -45,6 +47,7 @@ def test_mcp_tool_registration_and_execution(
             for name in (
                 "creator_studio",
                 "batch_radar",
+                "opportunity_radar",
                 "channel_stats",
                 "search_videos",
                 "compare_channels",
