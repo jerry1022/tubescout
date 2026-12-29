@@ -2,6 +2,20 @@
 
 All notable changes to TubeScout are documented in this file.
 
+## [Unreleased]
+
+### Added
+
+- CLI command: `playlist` for public YouTube playlist analytics (`--limit` default 50, max 200, `--json` / `--markdown`, `--lang en|zh-TW`)
+- FastMCP tool: `playlist_videos` with the same public sample; annotated `readOnlyHint` and `idempotentHint`
+- Playlist title, owner, public item count when available, per-video position/title/URL/duration/views/Short flag, Shorts vs long-form medians, Outlier Scores, total runtime, and a sequence insight labelled as a public-data estimate
+
+### Security
+
+- Playlist input accepts only allowlisted IDs (`PL`/`UU`/`OL`/`FL`/`RD`/`LL` plus URL-safe characters and length bounds) or HTTPS YouTube / YouTube Music URLs with a single `list=` ID
+- Other hosts, credentials, non-HTTPS schemes, encoded hosts, and overlong IDs are rejected before in-process `yt-dlp` extraction
+- MCP `playlist_videos` does not accept filesystem or database paths
+
 ## [0.5.0] - 2026-12-25
 
 ### Creator research

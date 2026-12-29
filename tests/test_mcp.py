@@ -38,6 +38,7 @@ def test_mcp_tool_registration_and_execution(
                 "video_comments",
                 "search_suggest",
                 "hashtag_videos",
+                "playlist_videos",
             }
             by_name = {tool.name: tool for tool in tools}
             for name in (
@@ -54,6 +55,7 @@ def test_mcp_tool_registration_and_execution(
                 "video_comments",
                 "search_suggest",
                 "hashtag_videos",
+                "playlist_videos",
             ):
                 annotations = by_name[name].annotations
                 assert annotations is not None
@@ -159,5 +161,28 @@ def test_mcp_tool_registration_and_execution(
             assert hashtag.data["videos"]
             assert hashtag.data["summary"]["shorts_count"] >= 1
             assert hashtag.data["co_hashtags"]
+
+            playlist_schema = (
+                getattr(by_name["playlist_videos"], "input_schema", None)
+                or getattr(by_name["playlist_videos"], "inputSchema", None)
+                or {}
+            )
+            playlist_props = playlist_schema.get("properties") or {}
+            assert "db_path" not in playlist_props
+            assert "path" not in playlist_props
+            assert "db" not in playlist_props
+
+            playlist = await client.call_tool(
+                "playlist_videos", {"target": "PLdemoPlaylist01", "limit": 10}
+            )
+            assert playlist.data["playlist_id"] == "PLdemoPlaylist01"
+            assert playlist.data["videos"]
+            assert playlist.data["videos"][0]["position"] == 1
+            assert playlist.data["sequence_insight"]["trend"] in {
+                "declining",
+                "rising",
+                "flat",
+                "insufficient",
+            }
 
     asyncio.run(_run())

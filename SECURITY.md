@@ -18,12 +18,13 @@ TubeScout is a local CLI and stdio MCP server for **public** YouTube metadata.
 
 - Only `@handles`, `UC…` channel IDs, 11-character video IDs, and `https://` YouTube / youtu.be URLs are accepted before any `yt-dlp` call.
 - Hashtag lookup accepts only a tag of letters, digits, and underscores, then fetches `https://www.youtube.com/hashtag/<urlencoded tag>`. User-supplied URLs, path segments, and query strings are rejected.
+- Playlist lookup accepts only allowlisted playlist IDs or HTTPS `youtube.com` / `music.youtube.com` URLs with a single valid `list=` ID, then fetches the canonical `https://www.youtube.com/playlist?list=<id>` URL. Other hosts, credentials, non-HTTPS schemes, and overlong IDs are rejected.
 - `file://`, non-HTTPS schemes, credentialed URLs, unexpected hosts, and arbitrary extractors are rejected.
 - Caption track URLs from `yt-dlp` are fetched only after HTTPS allowlist checks against YouTube and Google caption hosts. Redirect targets are re-validated.
 - Autocomplete requests are pinned to `https://suggestqueries.google.com/` with URL-encoded query parameters and a short timeout.
 - `yt-dlp` is used through the Python library API (`YoutubeDL`). TubeScout does not shell out to the `yt-dlp` binary.
 - SQLite access uses parameterized queries only. The default database directory and file are created with restrictive POSIX permissions (`0700` / `0600`).
-- MCP `snapshot_channel` and `weekly_report` cannot open arbitrary SQLite paths. They use `TUBESCOUT_DB` or `~/.tubescout/tubescout.db`. The local CLI still accepts `--db`.
+- MCP `snapshot_channel` and `weekly_report` cannot open arbitrary SQLite paths. They use `TUBESCOUT_DB` or `~/.tubescout/tubescout.db`. The local CLI still accepts `--db`. MCP `playlist_videos` is read-only and does not accept filesystem or database paths.
 - Optional `YOUTUBE_API_KEY` is read from the environment, used only for `https://www.googleapis.com/youtube/v3/` requests, and is never written to SQLite or command output.
 - The MCP server speaks stdio. It does not open a network listener.
 

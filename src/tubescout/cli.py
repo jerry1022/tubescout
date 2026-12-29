@@ -20,6 +20,8 @@ from tubescout.formatters import (
     render_compare_text,
     render_hashtag_markdown,
     render_hashtag_text,
+    render_playlist_markdown,
+    render_playlist_text,
     render_resolve_markdown,
     render_resolve_text,
     render_search_markdown,
@@ -40,6 +42,7 @@ from tubescout.service import (
     channel_stats,
     compare_channels,
     hashtag_videos,
+    playlist_videos,
     resolve_url,
     search_suggest,
     search_videos,
@@ -387,6 +390,29 @@ def hashtag(
             typer.echo(render_hashtag_markdown(result, lang=report_lang), nl=False)
         else:
             typer.echo(render_hashtag_text(result), nl=False)
+    except (ValidationError, EngineError, ValueError) as exc:
+        _fail(exc)
+
+
+@app.command()
+def playlist(
+    target: str = typer.Argument(..., help="Playlist ID or https YouTube URL with list=."),
+    limit: int = typer.Option(50, "--limit", min=1, max=200, help="Videos to fetch from the public playlist."),
+    json_output: bool = typer.Option(False, "--json"),
+    markdown: bool = typer.Option(False, "--markdown"),
+    lang: str = typer.Option("en", "--lang", help="Markdown language: en or zh-TW."),
+) -> None:
+    """Fetch a public YouTube playlist and summarize order, medians, and outliers."""
+    try:
+        mode = _output_mode(json_output, markdown)
+        report_lang = normalize_lang(lang)
+        result = playlist_videos(target, limit=limit)
+        if mode == "json":
+            typer.echo(dumps(result.to_dict()))
+        elif mode == "markdown":
+            typer.echo(render_playlist_markdown(result, lang=report_lang), nl=False)
+        else:
+            typer.echo(render_playlist_text(result), nl=False)
     except (ValidationError, EngineError, ValueError) as exc:
         _fail(exc)
 

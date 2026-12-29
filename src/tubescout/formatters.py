@@ -14,6 +14,7 @@ from tubescout.models import (
     ChannelStats,
     CommentsResult,
     HashtagFeedResult,
+    PlaylistResult,
     ResolveResult,
     SnapshotResult,
     SuggestResult,
@@ -485,6 +486,100 @@ def render_hashtag_markdown(result: HashtagFeedResult, lang: str = "en") -> str:
     return "\n".join(lines)
 
 
+def render_playlist_text(result: PlaylistResult) -> str:
+    insight = result.sequence_insight
+    lines = [
+        f"Playlist: {result.title or result.playlist_id}",
+        f"ID: {result.playlist_id}",
+        f"URL: {result.url}",
+        f"Owner: {result.owner or '—'}",
+        f"Public item count: {format_number(result.item_count)}",
+        (
+            f"Sampled: {result.sampled_count} | Shorts: {result.shorts_count} | "
+            f"Long-form: {result.long_form_count}"
+        ),
+        (
+            f"Median views: {format_number(result.median_views)} | "
+            f"Shorts median: {format_number(result.shorts_median_views)} | "
+            f"Long-form median: {format_number(result.long_form_median_views)}"
+        ),
+        f"Total runtime: {format_duration(result.total_runtime_seconds)}",
+        "",
+    ]
+    if not result.videos:
+        lines.append("The public playlist returned no videos.")
+    else:
+        lines.append(_playlist_video_table(result))
+    lines.extend(["", "Sequence insight (public-data estimate)"])
+    if insight.best_positions:
+        for item in insight.best_positions:
+            lines.append(
+                f"- #{item['position']} {item['title']} · "
+                f"{format_number(item.get('views'))} views · "
+                f"{format_outlier(item.get('outlier_score'))}"
+            )
+    else:
+        lines.append("(none)")
+    lines.append(
+        f"First-half median views: {format_number(insight.first_half_median_views)} | "
+        f"Second-half median views: {format_number(insight.second_half_median_views)}"
+    )
+    lines.append(_playlist_trend_text(insight.trend, lang="en"))
+    if result.note:
+        lines.extend(["", result.note])
+    return "\n".join(lines).rstrip() + "\n"
+
+
+def render_playlist_markdown(result: PlaylistResult, lang: str = "en") -> str:
+    t = lambda key: translate(lang, key)  # noqa: E731
+    insight = result.sequence_insight
+    lines = [
+        f"# {t('playlist_title')}: {result.title or result.playlist_id}",
+        "",
+        f"- {t('playlist')}: `{result.playlist_id}`",
+        f"- {t('url')}: {result.url}",
+        f"- {t('owner')}: {result.owner or '—'}",
+        f"- {t('item_count')}: {format_number(result.item_count)}",
+        f"- {t('sampled_count')}: {result.sampled_count}",
+        (
+            f"- {t('shorts_count')}: {result.shorts_count} | "
+            f"{t('median_views')}: {format_number(result.shorts_median_views)}"
+        ),
+        (
+            f"- {t('long_form_count')}: {result.long_form_count} | "
+            f"{t('median_views')}: {format_number(result.long_form_median_views)}"
+        ),
+        f"- {t('median_views')}: {format_number(result.median_views)}",
+        f"- {t('total_runtime')}: {format_duration(result.total_runtime_seconds)}",
+        "",
+    ]
+    if not result.videos:
+        lines.extend([t("playlist_empty"), ""])
+    else:
+        lines.extend([_playlist_markdown_table(result, lang), ""])
+    lines.extend([f"## {t('sequence_insight')}", ""])
+    lines.append(f"- {t('best_positions')}:")
+    if not insight.best_positions:
+        lines.append("  - —")
+    for item in insight.best_positions:
+        title = str(item.get("title") or "").replace("|", "\\|")
+        lines.append(
+            f"  - #{item['position']} {title} · {format_number(item.get('views'))} · "
+            f"{format_outlier(item.get('outlier_score'))}"
+        )
+    lines.extend(
+        [
+            f"- {t('first_half_median')}: {format_number(insight.first_half_median_views)}",
+            f"- {t('second_half_median')}: {format_number(insight.second_half_median_views)}",
+            f"- {t('trend')}: {_playlist_trend_text(insight.trend, lang=lang)}",
+            "",
+            t("playlist_sample"),
+            "",
+        ]
+    )
+    return "\n".join(lines)
+
+
 def render_suggest_markdown(result: SuggestResult) -> str:
     lines = [f"# YouTube suggestions: {result.query}", ""]
     if result.lang:
@@ -518,6 +613,63 @@ def _stats_markdown(stats: Any, lang: str) -> str:
             f"- {t('cadence')}: {format_number(stats.cadence_per_week)}",
         ]
     )
+
+
+def _playlist_trend_text(trend: str, lang: str) -> str:
+    key = {
+        "declining": "trend_declining",
+        "rising": "trend_rising",
+        "flat": "trend_flat",
+        "insufficient": "trend_insufficient",
+    }.get(trend, "trend_insufficient")
+    return translate(lang, key)
+
+
+def _playlist_video_table(result: PlaylistResult) -> str:
+    header = ["#", "Title", "Views", "Duration", "Short", "Outlier", "URL"]
+    rows = [
+        [
+            str(item.position),
+            item.video.title,
+            format_number(item.video.view_count),
+            format_duration(item.video.duration_seconds),
+            "yes" if item.video.content_type == "short" else "no",
+            format_outlier(item.video.outlier_score),
+            item.video.url,
+        ]
+        for item in result.videos
+    ]
+    if not rows:
+        return "(none)"
+    return _plain_table(header, rows)
+
+
+def _playlist_markdown_table(result: PlaylistResult, lang: str) -> str:
+    t = lambda key: translate(lang, key)  # noqa: E731
+    header = [
+        t("position"),
+        t("title"),
+        t("views"),
+        t("duration"),
+        t("short_flag"),
+        t("outlier_score"),
+        t("url"),
+    ]
+    rows = [
+        [
+            str(item.position),
+            item.video.title.replace("|", "\\|"),
+            format_number(item.video.view_count),
+            format_duration(item.video.duration_seconds),
+            "yes" if item.video.content_type == "short" else "no",
+            format_outlier(item.video.outlier_score),
+            item.video.url,
+        ]
+        for item in result.videos
+    ]
+    if not rows:
+        return "_None_"
+    return _markdown_table(header, rows)
 
 
 def _hashtag_video_table(videos: list[VideoMetrics]) -> str:

@@ -11,10 +11,16 @@ HANDLE_RE = re.compile(r"^@[A-Za-z0-9._-]{3,30}$")
 CHANNEL_ID_RE = re.compile(r"^UC[A-Za-z0-9_-]{22}$")
 VIDEO_ID_RE = re.compile(r"^[A-Za-z0-9_-]{11}$")
 CUSTOM_NAME_RE = re.compile(r"^[A-Za-z0-9._-]{1,100}$")
+# Public playlist IDs: PL/UU/OL/FL/RD/LL plus URL-safe characters. Bare LL/WL are rejected by length.
+PLAYLIST_ID_RE = re.compile(r"^(?:PL|UU|OL|FL|RD|LL)[A-Za-z0-9_-]+$")
+PLAYLIST_ID_MIN = 13
+PLAYLIST_ID_MAX = 64
+PLAYLIST_TARGET_MAX = 500
 SEARCH_QUERY_MAX = 200
 SUGGEST_QUERY_MIN = 1
 HASHTAG_MAX = 100
 HASHTAG_FEED_HOST = "www.youtube.com"
+PLAYLIST_CANONICAL_HOST = "www.youtube.com"
 
 ALLOWED_HOSTS = frozenset(
     {
@@ -23,6 +29,14 @@ ALLOWED_HOSTS = frozenset(
         "m.youtube.com",
         "youtu.be",
         "www.youtu.be",
+    }
+)
+PLAYLIST_HOSTS = frozenset(
+    {
+        "youtube.com",
+        "www.youtube.com",
+        "m.youtube.com",
+        "music.youtube.com",
     }
 )
 
@@ -55,7 +69,7 @@ CHANNEL_TAB_SUFFIXES = frozenset(
     {"", "videos", "shorts", "streams", "featured", "about", "playlists", "community"}
 )
 
-TargetKind = Literal["handle", "channel_id", "channel_url", "video"]
+TargetKind = Literal["handle", "channel_id", "channel_url", "video", "playlist"]
 
 
 class ValidationError(ValueError):
@@ -70,6 +84,7 @@ class YoutubeTarget:
     handle: str | None = None
     channel_id: str | None = None
     video_id: str | None = None
+    playlist_id: str | None = None
 
 
 def validate_search_query(query: str) -> str:
@@ -129,6 +144,79 @@ def validate_suggest_query(query: str) -> str:
 
 def _is_hashtag_char(char: str) -> bool:
     return char == "_" or char.isalnum()
+
+
+def validate_playlist_id(value: str) -> str:
+    """Accept a public YouTube playlist ID with an allowlisted prefix and length bounds."""
+    if value is None:
+        raise ValidationError("YouTube playlist ID is required.")
+    raw = value.strip()
+    if not raw:
+        raise ValidationError("YouTube playlist ID is required.")
+    if "\x00" in raw or any(ord(ch) < 32 for ch in raw):
+        raise ValidationError("YouTube playlist ID contains invalid control characters.")
+    if len(raw) < PLAYLIST_ID_MIN or len(raw) > PLAYLIST_ID_MAX:
+        raise ValidationError(
+            f"Playlist ID must be {PLAYLIST_ID_MIN} to {PLAYLIST_ID_MAX} characters."
+        )
+    if not PLAYLIST_ID_RE.fullmatch(raw):
+        raise ValidationError(
+            "Playlist ID must start with PL, UU, OL, FL, RD, or LL and use only "
+            "letters, digits, underscores, and hyphens."
+        )
+    return raw
+
+
+def playlist_canonical_url(playlist_id: str) -> str:
+    """Build the only playlist URL TubeScout will hand to yt-dlp."""
+    cleaned = validate_playlist_id(playlist_id)
+    return f"https://{PLAYLIST_CANONICAL_HOST}/playlist?list={cleaned}"
+
+
+def validate_playlist_url(url: str) -> YoutubeTarget:
+    """Accept only HTTPS YouTube / YouTube Music URLs that carry a valid list= ID."""
+    raw = validate_https_allowlisted_url(
+        url,
+        exact_hosts=PLAYLIST_HOSTS,
+        purpose="Playlist URL",
+    )
+    parsed = urlparse(raw)
+    host = (parsed.hostname or "").lower().rstrip(".")
+    if host not in PLAYLIST_HOSTS:
+        raise ValidationError("Playlist URL host must be youtube.com or music.youtube.com.")
+    query = parse_qs(parsed.query, keep_blank_values=True)
+    playlist_ids = query.get("list", [])
+    if len(playlist_ids) != 1:
+        raise ValidationError("Playlist URLs must include exactly one list= playlist ID.")
+    playlist_id = validate_playlist_id(playlist_ids[0])
+    return YoutubeTarget(
+        kind="playlist",
+        raw=raw,
+        canonical_url=playlist_canonical_url(playlist_id),
+        playlist_id=playlist_id,
+    )
+
+
+def validate_playlist_target(value: str) -> YoutubeTarget:
+    """Accept a playlist ID or an HTTPS YouTube URL with a list= parameter."""
+    if value is None:
+        raise ValidationError("YouTube playlist target is required.")
+    raw = value.strip()
+    if not raw:
+        raise ValidationError("YouTube playlist target is required.")
+    if len(raw) > PLAYLIST_TARGET_MAX:
+        raise ValidationError(f"Playlist target must be at most {PLAYLIST_TARGET_MAX} characters.")
+    if "\x00" in raw or any(ord(ch) < 32 for ch in raw):
+        raise ValidationError("YouTube playlist target contains invalid control characters.")
+    if "://" not in raw:
+        playlist_id = validate_playlist_id(raw)
+        return YoutubeTarget(
+            kind="playlist",
+            raw=raw,
+            canonical_url=playlist_canonical_url(playlist_id),
+            playlist_id=playlist_id,
+        )
+    return validate_playlist_url(raw)
 
 
 def validate_hashtag(value: str) -> str:
