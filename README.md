@@ -282,3 +282,19 @@ MCP thumbnail_history has the same modes. Repeat to record changes. Only derived
 pixel hash are saved. The latest twelve distinct consecutive captures are displayed. CDN re-encoding can
 look like an edit. Center edge share is a composition proxy. Bright/dark comparisons use a luminance cutoff
 of 128 and previously sampled views. Radar reports before/during/after rates for observed title edits.
+
+## Dashboard and monitoring
+Use `tubescout serve` at http://127.0.0.1:8787 or `docker compose up --build`.
+Keep this single-user service on loopback. It has no user authentication. Add channels, refresh
+snapshots, review alerts, filter by lifecycle and open the studio or replay. Dashboard snapshots and
+the CLI share TUBESCOUT_DB. For Docker, the named volume holds the database.
+After adding channels, `docker compose --profile monitor up -d` starts hourly refreshes.
+Run `tubescout monitor --interval 3600 --visual` in a supervisor for optional thumbnail monitoring
+(three per format). Without --interval the command runs once. The default cache TTL is 3600 seconds.
+Alerts need at least two snapshots spaced an hour apart. First appearance is not proof of upload.
+
+Notifications are disabled by default. Set TUBESCOUT_TELEGRAM_TOKEN and TUBESCOUT_TELEGRAM_CHAT,
+or TUBESCOUT_DISCORD_WEBHOOK, in the process environment. Add --notify telegram or --notify discord
+only when ready to send sampled titles, IDs and channel names. One message per destination per cycle,
+up to six events, with a 24-hour cooldown per destination/channel/video/event after successful delivery.
+Changing the chat within the same destination type does not reset the cooldown.

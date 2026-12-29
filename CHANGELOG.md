@@ -2,6 +2,10 @@
 
 All notable changes to TubeScout are documented in this file.
 
+## [0.9.0] - 2026-12-29
+
+- Launch a local dashboard, run scheduled watchlist updates and opt into Telegram or Discord notifications. Includes Docker Compose.
+
 ## [0.8.0] - 2026-12-29
 
 - Add public thumbnail measurements, change history, brightness comparisons and title edit timelines.
