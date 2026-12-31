@@ -762,3 +762,14 @@ def strategy(targets: list[str], question: str = "", weekly: int = 2, seconds: i
         typer.echo(dumps(plan(targets, question, weekly, seconds, db)))
     except ValueError as exc:
         _fail(exc)
+
+
+@app.command()
+def intelligence(targets: list[str], online: bool = False, db: str | None = None):
+    """Weekly rival report. --online checks availability and recent sponsorship disclosures."""
+    from tubescout.intel import weekly
+
+    try:
+        typer.echo(dumps(weekly(targets, db, online)))
+    except ValueError as exc:
+        _fail(exc)

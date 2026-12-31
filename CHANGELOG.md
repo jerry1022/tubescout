@@ -2,6 +2,10 @@
 
 All notable changes to TubeScout are documented in this file.
 
+## [2.4.0] - 2026-12-31
+
+- Report weekly rival changes, observed edit effects, sponsorships and synchronized topics
+
 ## [2.3.0] - 2026-12-31
 
 - Visualize channel history with a rotating topic galaxy, replay, heatmap and flow dashboard

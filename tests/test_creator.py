@@ -54,3 +54,17 @@ def test_atlas(tmp_path):
     data = atlas(["@demo"], db)
     assert len(data["frames"]) == 14 and len(data["videos"]) == 7
     assert data["frames"][0]["points"] == [[0, 100]]
+
+
+def test_intel(tmp_path, monkeypatch):
+    from tests.test_replay import history
+    from tubescout.intel import check_missing, weekly
+
+    db = tmp_path / "db"
+    history(db)
+    report = weekly(["@demo"], db)
+    assert report["channels"]["@demo"]["matched"] > 0
+    from types import SimpleNamespace
+
+    monkeypatch.setattr("tubescout.intel.get_engine", lambda: SimpleNamespace(_api_get=lambda *_: {"items": []}))
+    assert check_missing(["a"])["a"] == "unavailable_or_private"

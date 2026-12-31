@@ -341,3 +341,5 @@ Run `tubescout forecast @demo`. At least five earlier same-channel, same-format 
 Use `tubescout strategy @demo --question "頻道健檢" --weekly 3 --seconds 60` for a 30-day plan. Scenarios multiply median lifetime views within 25% of target duration by upload count. Cohort ages differ. This is a sensitivity exercise. Use strategy_copilot with an MCP model for free-form questions.
 
 Open /atlas from /app for an interactive 3D topic sphere, animated rankings, trailing-year heatmap and weighted title flows. Time travel uses up to 1,500 snapshots per channel. Missing observations carry forward the last available sample. Theme and layout preferences stay in this browser.
+
+Run tubescout intelligence @demo @rival for the seven days ending at the newest saved observation. Add --online to check up to 50 missing IDs via the official API and scan five descriptions per channel for disclosed partners. Leaving a sample does not prove deletion. Private and removed videos can be indistinguishable. Capture thumbnails separately. Edits use adjacent observed rates and do not establish causation.
