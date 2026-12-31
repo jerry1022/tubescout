@@ -740,3 +740,14 @@ def daily(at: str | None = None, refresh: bool = False, prompt: bool = False, db
                 break
     except (ValueError, OSError) as exc:
         _fail(exc)
+
+
+@app.command()
+def forecast(targets: list[str], db: str | None = None):
+    """Estimate day seven from 24h counts, with walk-forward validation."""
+    from tubescout.forecast import forecast as predict
+
+    try:
+        typer.echo(dumps(predict(targets, db)))
+    except ValueError as exc:
+        _fail(exc)

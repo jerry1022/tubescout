@@ -333,3 +333,7 @@ For a private CTR comparison use `tubescout owner --csv studio.csv` with the Stu
 Install `pip install '.[owner]'` from source, enable YouTube Analytics API, and create a Desktop OAuth client in Google Cloud. On the owner's computer run `tubescout owner --client /private/client.json --start 2026-01-01 --end 2026-01-31 --video VIDEO_ID`. Consent uses a loopback browser callback and read-only YouTube and Analytics scopes as required by [reports.query](https://developers.google.com/youtube/analytics/reference/reports/query). Omit video for the top 50 by views and channel traffic. A video filter enables retention. The application does not persist tokens or send owner data to MCP. Protect terminal output. Studio date ranges must be aligned manually.
 
 Run `tubescout daily` for a public watchlist briefing, or keep `tubescout daily --at 00:00 --refresh` running for daily UTC updates. Use --prompt for model input or invoke the daily_intelligence MCP prompt on your client. No notifications are sent.
+
+### Launch intelligence
+
+Run `tubescout forecast @demo`. At least five earlier same-channel, same-format videos with positive day-one views and completed day-seven observations are required. Windows are 24 ± 2 and 168 ± 6 hours after publication. The 0–100 score ranks day-one views. It is not a probability. Intervals are empirical growth multiples. Backtests show mean absolute error in views and interval coverage. Supply and renewed growth are observations, not evidence of recommendation causes.

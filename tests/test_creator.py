@@ -1,0 +1,36 @@
+from contextlib import closing
+from datetime import datetime, timedelta, timezone
+
+from tests.helpers import sample_channel
+from tubescout.forecast import forecast
+from tubescout.storage import connect, save_snapshot
+
+
+def cohort(db):
+    start = datetime(2025, 1, 1, tzinfo=timezone.utc)
+    for i in range(7):
+        c = sample_channel()
+        c.long_form = []
+        c.shorts = c.shorts[:1]
+        v = c.shorts[0]
+        v.video_id = f"short{i:06}"
+        pub = start + timedelta(days=i * 10)
+        v.published_at = pub.isoformat()
+        v.upload_date = pub.date().isoformat()
+        for day in (1, 7):
+            v.view_count = (100 + i) * (1 if day == 1 else 3)
+            snap = save_snapshot(c, db)
+            with closing(connect(db)) as conn, conn:
+                conn.execute(
+                    "UPDATE channel_snapshots SET captured_at=? WHERE id=?",
+                    ((pub + timedelta(days=day)).isoformat(), snap.snapshot_id),
+                )
+
+
+def test_rolling(tmp_path):
+    db = tmp_path / "db"
+    cohort(db)
+    result = forecast(["@demo"], db)
+    assert result["backtest"] == {"n": 2, "mae": 0, "coverage": 1}
+    assert result["launches"][4]["prediction"] is None
+    assert result["launches"][5]["prediction"]["n"] == 5

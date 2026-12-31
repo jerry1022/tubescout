@@ -2,6 +2,10 @@
 
 All notable changes to TubeScout are documented in this file.
 
+## [2.1.0] - 2026-12-31
+
+- Forecast seven-day views with rolling backtests, revival and supply signals
+
 ## [2.0.0] - 2026-12-29
 
 - Introduce private owner analytics, Studio CTR comparisons and scheduled intelligence briefs
