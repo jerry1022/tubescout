@@ -51,9 +51,11 @@ from tubescout.service import (
 from tubescout.service import (
     weekly_report as weekly_report_service,
 )
+from tubescout.telemetry import Diagnostics
 
 mcp = FastMCP(
     "TubeScout",
+    middleware=[Diagnostics()],
     instructions=(
         "Public YouTube and Shorts competitor analytics. "
         "No API key is required. Tools read public metadata only."

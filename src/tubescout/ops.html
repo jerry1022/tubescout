@@ -1,0 +1,11 @@
+<!doctype html><html lang="zh-Hant"><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>TubeScout · Diagnostics</title>
+<style>body{font:16px/1.6 system-ui;margin:5%;background:#101f2c;color:#dcf2ed}a{color:#acfdba}table{width:100%;text-align:left;border-collapse:collapse}td,th{border-bottom:1px solid #41606d;padding:12px}div{overflow:auto}</style>
+<a href="/app">← TubeScout</a><h1>使用量與診斷</h1><p>透過 TUBESCOUT_METRICS 指定共用統計檔。配額為估算，請以 Google Cloud 為準。</p>
+<div><table><thead><tr><th>UTC</th><th>來源</th><th>操作</th><th>錯誤</th><th>呼叫</th><th>平均 ms</th><th>預估單位</th></tr></thead><tbody></tbody></table></div>
+<script>
+async function update(){
+ const data=await(await fetch('/api/v1/usage')).json(),body=document.querySelector('tbody');
+ body.replaceChildren();for(const row of data){let tr=body.insertRow();for(const value of Object.values(row))tr.insertCell().textContent=value||'—'}
+}
+update();setInterval(update,10000)
+</script></html>

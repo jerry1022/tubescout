@@ -2,6 +2,10 @@
 
 All notable changes to TubeScout are documented in this file.
 
+## [2.7.0] - 2026-12-31
+
+- Add workspace sync, PostgreSQL replication, Redis caching, recovery and live diagnostics
+
 ## [2.6.0] - 2026-12-31
 
 - Track creative experiments with age-matched controls, CTR intervals and repeat winners

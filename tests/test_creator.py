@@ -102,3 +102,40 @@ def test_experiment(tmp_path):
     assert len(result["knowledge"]) == 3
     assert result["repeat_winners"][0]["label"] == "number"
     assert result["records"][0]["historical"]["n"] == 6
+
+
+def test_operations(tmp_path, monkeypatch):
+    import time
+
+    import pytest
+
+    from tubescout.maintenance import maintain
+    from tubescout.operations import groups, metric, restore, usage
+
+    db = tmp_path / "d"
+    cohort(db)
+    assert groups("demo", ["@demo"], db) == groups("demo", db=db)
+    backup = tmp_path / "a.gz"
+    maintain(archive=backup, db=db)
+    copy = tmp_path / "copy"
+    restore(backup, copy)
+    assert forecast(["@demo"], db) == forecast(["@demo"], copy)
+    with pytest.raises(FileExistsError):
+        restore(backup, copy)
+    monkeypatch.setenv("TUBESCOUT_METRICS", str(tmp_path / "metrics"))
+    metric("youtube", "search", time.perf_counter())
+    assert usage()[0]["estimated_units"] == 100
+
+
+def test_events(tmp_path):
+    from starlette.testclient import TestClient
+
+    from tubescout.web import application
+
+    db = tmp_path / "data"
+    with TestClient(application(db), base_url="http://localhost") as client:
+        with client.websocket_connect("ws://localhost/events", headers={"origin": "http://localhost"}) as socket:
+            rev = socket.receive_json()
+            save_snapshot(sample_channel(), db)
+            socket.send_text("check")
+            assert rev != socket.receive_json()

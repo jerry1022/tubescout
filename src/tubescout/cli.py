@@ -71,6 +71,7 @@ def _version_callback(value: bool) -> None:
 
 @app.callback()
 def main(
+    space: str | None = None,
     version: bool = typer.Option(
         False,
         "--version",
@@ -80,6 +81,16 @@ def main(
     ),
 ) -> None:
     """Zero-key YouTube and Shorts competitor analytics."""
+    if space:
+        import os
+        from pathlib import Path
+
+        from tubescout.operations import name
+
+        try:
+            os.environ["TUBESCOUT_DB"] = str(Path.home() / ".tubescout" / "spaces" / name(space) / "data.db")
+        except ValueError as exc:
+            _fail(exc)
 
 
 def _output_mode(json_output: bool, markdown: bool) -> str:
@@ -799,3 +810,53 @@ def experiment(target: str, video: str | None = None, kind: str = "title", contr
         typer.echo(dumps(experiments(target, video, kind, control, variant, idea, values, db)))
     except ValueError as exc:
         _fail(exc)
+
+
+@app.command()
+def group(label: str, targets: list[str] | None = None, db: str | None = None):
+    """Save a named group of channels, or list its members."""
+    from tubescout.operations import groups
+
+    try:
+        typer.echo(dumps(groups(label, targets, db)))
+    except ValueError as exc:
+        _fail(exc)
+
+
+@app.command()
+def sync(group: str | None = None, backup: str | None = None, postgres: bool = False,
+         interval: int = typer.Option(0, min=0), db: str | None = None):
+    """Update due channels. Optionally repeat, archive and mirror new public snapshots."""
+    import time
+
+    from tubescout.operations import sync as update
+
+    try:
+        while True:
+            typer.echo(dumps(update(db, group, backup, postgres)))
+            if not interval:
+                break
+            time.sleep(max(60, interval))
+    except Exception as exc:
+        _fail(RuntimeError(f"Sync failed ({type(exc).__name__}). Check configuration and storage."))
+
+
+@app.command()
+def restore(archive: str, destination: str):
+    """Restore a trusted gzip backup to a fresh database."""
+    import sqlite3
+
+    from tubescout.operations import restore as recover
+
+    try:
+        typer.echo(recover(archive, destination))
+    except (ValueError, OSError, sqlite3.Error, EOFError) as exc:
+        _fail(exc)
+
+
+@app.command()
+def diagnostics():
+    """Show opt-in MCP timings, API usage estimates and error classes."""
+    from tubescout.operations import usage
+
+    typer.echo(dumps(usage()))

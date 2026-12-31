@@ -6,7 +6,7 @@ from pathlib import Path
 from threading import Event, Thread
 
 from starlette.responses import JSONResponse, Response
-from starlette.routing import Route
+from starlette.routing import Route, WebSocketRoute
 
 from tubescout.discovery import discover
 from tubescout.jobs import jobs, worker
@@ -61,9 +61,13 @@ def platform(db, lock):
             elif action == "discovery":
                 result = discover(targets, videos, db=db)
             elif action == "atlas":
-                from tubescout.atlas import atlas
+                from tubescout.operations import cached_atlas as atlas
 
                 result = atlas(targets, db)
+            elif action == "usage":
+                from tubescout.operations import usage
+
+                result = usage()
             elif action == "topics":
                 result = topics(targets, db)
             elif action == "network":
@@ -85,6 +89,7 @@ def platform(db, lock):
 
     assets = {
         "/app": ("app.html", "text/html"),
+        "/ops": ("ops.html", "text/html"),
         "/atlas": ("atlas.html", "text/html"),
         "/sw.js": ("sw.js", "text/javascript"),
         "/manifest.webmanifest": ("manifest.webmanifest", "application/manifest+json"),
@@ -92,15 +97,47 @@ def platform(db, lock):
         "/512.png": ("512.png", "image/png"),
     }
 
+    async def events(ws):
+        import asyncio
+
+        from starlette.websockets import WebSocketDisconnect
+
+        from tubescout.storage import resolve_db_path
+
+        if ws.headers.get("origin") != "http://" + ws.headers["host"]:
+            await ws.close(code=1008)
+            return
+        await ws.accept()
+        try:
+            from contextlib import closing
+
+            with closing(sqlite3.connect(resolve_db_path(db))) as reader:
+                last = None
+                while True:
+                    rev = reader.execute("PRAGMA data_version").fetchone()[0]
+                    if rev != last:
+                        await ws.send_json(dict(revision=rev))
+                        last = rev
+                    try:
+                        await asyncio.wait_for(ws.receive_text(), timeout=1)
+                    except asyncio.TimeoutError:
+                        pass
+        except (WebSocketDisconnect, OSError):
+            return
+
     def asset(request):
         name, mime = assets[request.url.path]
         return Response(
             Path(__file__).with_name(name).read_bytes(),
             media_type=mime,
             headers={
-                "Content-Security-Policy": "default-src 'self'; style-src 'unsafe-inline'; "
+                "Content-Security-Policy": "default-src 'self'; "
+                "connect-src 'self' ws://localhost:* ws://127.0.0.1:*; "
+                "style-src 'unsafe-inline'; "
                 "script-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'"
             },
         )
 
-    return lifespan, [Route(k, asset) for k in assets] + [Route("/api/v1/{action}", endpoint, methods=["GET", "POST"])]
+    return lifespan, [WebSocketRoute("/events", events), *[Route(k, asset) for k in assets]] + [
+        Route("/api/v1/{action}", endpoint, methods=["GET", "POST"])
+    ]

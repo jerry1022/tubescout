@@ -823,6 +823,22 @@ class YoutubeEngine:
         return results
 
     def _api_get(self, endpoint: str, params: dict[str, str]) -> dict[str, Any]:
+        import time
+
+        from tubescout.operations import metric
+
+        start = time.perf_counter()
+        error = None
+        try:
+            return self._request_api(endpoint, params)
+        except Exception as exc:
+            error = type(exc).__name__
+            raise
+        finally:
+            if self._api_key:
+                metric("youtube", endpoint, start, error)
+
+    def _request_api(self, endpoint: str, params: dict[str, str]) -> dict[str, Any]:
         if not self._api_key:
             raise EngineError("YouTube API key is not configured.")
         query = dict(params)
