@@ -751,3 +751,14 @@ def forecast(targets: list[str], db: str | None = None):
         typer.echo(dumps(predict(targets, db)))
     except ValueError as exc:
         _fail(exc)
+
+
+@app.command()
+def strategy(targets: list[str], question: str = "", weekly: int = 2, seconds: int = 300, db: str | None = None):
+    """Inspect strategy shifts, a duration scenario and a 30-day calendar."""
+    from tubescout.strategy import strategy as plan
+
+    try:
+        typer.echo(dumps(plan(targets, question, weekly, seconds, db)))
+    except ValueError as exc:
+        _fail(exc)

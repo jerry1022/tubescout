@@ -34,3 +34,13 @@ def test_rolling(tmp_path):
     assert result["backtest"] == {"n": 2, "mae": 0, "coverage": 1}
     assert result["launches"][4]["prediction"] is None
     assert result["launches"][5]["prediction"]["n"] == 5
+
+
+def test_strategy(tmp_path):
+    from tubescout.strategy import strategy
+
+    db = tmp_path / "db"
+    cohort(db)
+    plan = strategy(["@demo"], "頻率", 7, 28, db)
+    assert len(plan["calendar"]) == 30
+    assert plan["channels"][0]["scenario"]["views_per_batch"] == 7 * 309

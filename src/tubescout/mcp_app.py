@@ -291,3 +291,11 @@ def daily_intelligence() -> str:
     from tubescout.digest import briefing, digest
 
     return briefing(digest())
+
+
+@mcp.prompt()
+def strategy_copilot(targets: list[str], question: str, weekly: int = 2, seconds: int = 300) -> str:
+    """Ask about sampled channels and explore an upload scenario."""
+    from tubescout.strategy import copilot, strategy
+
+    return copilot(strategy(targets, question, weekly, seconds))

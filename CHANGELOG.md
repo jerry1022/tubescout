@@ -2,6 +2,10 @@
 
 All notable changes to TubeScout are documented in this file.
 
+## [2.2.0] - 2026-12-31
+
+- Add strategy copilot, channel diagnostics, upload scenarios and content calendars
+
 ## [2.1.0] - 2026-12-31
 
 - Forecast seven-day views with rolling backtests, revival and supply signals
