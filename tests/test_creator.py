@@ -44,3 +44,13 @@ def test_strategy(tmp_path):
     plan = strategy(["@demo"], "頻率", 7, 28, db)
     assert len(plan["calendar"]) == 30
     assert plan["channels"][0]["scenario"]["views_per_batch"] == 7 * 309
+
+
+def test_atlas(tmp_path):
+    from tubescout.atlas import atlas
+
+    db = tmp_path / "db"
+    cohort(db)
+    data = atlas(["@demo"], db)
+    assert len(data["frames"]) == 14 and len(data["videos"]) == 7
+    assert data["frames"][0]["points"] == [[0, 100]]

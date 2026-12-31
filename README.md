@@ -339,3 +339,5 @@ Run `tubescout daily` for a public watchlist briefing, or keep `tubescout daily 
 Run `tubescout forecast @demo`. At least five earlier same-channel, same-format videos with positive day-one views and completed day-seven observations are required. Windows are 24 ± 2 and 168 ± 6 hours after publication. The 0–100 score ranks day-one views. It is not a probability. Intervals are empirical growth multiples. Backtests show mean absolute error in views and interval coverage. Supply and renewed growth are observations, not evidence of recommendation causes.
 
 Use `tubescout strategy @demo --question "頻道健檢" --weekly 3 --seconds 60` for a 30-day plan. Scenarios multiply median lifetime views within 25% of target duration by upload count. Cohort ages differ. This is a sensitivity exercise. Use strategy_copilot with an MCP model for free-form questions.
+
+Open /atlas from /app for an interactive 3D topic sphere, animated rankings, trailing-year heatmap and weighted title flows. Time travel uses up to 1,500 snapshots per channel. Missing observations carry forward the last available sample. Theme and layout preferences stay in this browser.

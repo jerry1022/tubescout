@@ -1,0 +1,109 @@
+<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TubeScout Atlas</title>
+<style>
+*{box-sizing:border-box}body{--bg:#0b1420;--panel:#132333;--fg:#edfaf5;--accent:#90efbd;color:var(--fg);background:var(--bg);font:15px/1.6 system-ui;max-width:1280px;margin:auto;padding:3%}
+body.light{--bg:#edf1f5;--panel:white;--fg:#122432;--accent:#007655}
+a{color:var(--accent)}header,nav{display:flex;align-items:center;gap:14px;flex-wrap:wrap}h1{margin-right:auto;font-size:32px;letter-spacing:-1px}button{background:var(--panel);border:1px solid #72949765;border-radius:10px;color:inherit;padding:10px;cursor:pointer}input{accent-color:var(--accent)}#time{flex:1;min-width:120px}main{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(450px,100%),1fr));gap:16px;margin-top:20px}section{padding:20px;border-radius:20px;background:var(--panel);min-width:0}h2{margin:0;cursor:grab;font-size:19px}small{opacity:.75}canvas,svg{width:100%;display:block}canvas{touch-action:none;cursor:move}#bars{position:relative}article{position:absolute;width:100%;transition:transform .5s}i{height:12px;border-radius:8px;display:block;background:var(--accent);transition:width .5s}#heat{display:grid;grid-auto-flow:column;grid-template-rows:repeat(7,1fr);gap:2px;margin:25px 0}b{aspect-ratio:1;background:var(--accent);border-radius:2px}p{overflow-wrap:anywhere}output{font-variant-numeric:tabular-nums}select{padding:6px}
+</style>
+<header><a href="/app">← TubeScout</a><h1>Atlas</h1><input type=color value="#90efbd" aria-label="強調色"><button id="theme">◐ 深淺模式</button></header>
+<nav><button id="play">▶ 回放</button><input id="time" aria-label="快照時間" type=range min=0 value=0><output></output></nav>
+<p id="msg">讀取追蹤清單中…</p>
+<main>
+<section id="sky"><h2>⠿　題材星系</h2><small>拖曳旋轉 · 滾輪縮放 · 點選查看影片</small><canvas width="950" height="560"></canvas><p></p></section>
+<section id="race"><h2>⠿　頻道觀看競賽</h2><small>各頻道當時最近一次快照的樣本觀看總數</small><div id="bars"></div></section>
+<section id="year"><h2>⠿　年度熱圖</h2><select aria-label="指標"><option>發布數量</option><option>發布日影片累計觀看</option></select><div id="heat"></div><p></p></section>
+<section id="flow"><h2>⠿　題材流向頻道</h2><small>線寬代表標題出現次數</small><svg viewBox="0 0 500 300"></svg></section>
+</main>
+<script>
+const $=s=>document.querySelector(s),time=$('#time'),canvas=$('canvas'),ctx=canvas.getContext('2d'),svg=$('svg');
+let data,times,items=[],cloud=[],hits=[],zoom=1,yaw=0,pitch=0,drag,start,timer,active;
+function node(parent,tag,text=''){const e=document.createElement(tag);e.textContent=text;parent.append(e);return e}
+function color(){return getComputedStyle(document.body).getPropertyValue('--accent')}
+function theme(){
+ document.body.classList.toggle('light',localStorage.atlasTheme==='light');
+ if(localStorage.atlasColor){document.body.style.setProperty('--accent',localStorage.atlasColor);$('input').value=localStorage.atlasColor}
+ if(data)draw()
+}
+$('#theme').onclick=()=>{localStorage.atlasTheme=document.body.classList.contains('light')?'dark':'light';theme()};
+$('input').oninput=e=>{localStorage.atlasColor=e.target.value;theme()};theme();
+for(const id of (localStorage.atlasOrder||'').split(','))if(['sky','race','year','flow'].includes(id))$('main').append($('#'+id));
+for(const s of document.querySelectorAll('section')){
+ const h=s.querySelector('h2');h.draggable=true;h.tabIndex=0;
+ h.ondragstart=()=>active=s;s.ondragover=e=>e.preventDefault();
+ const save=()=>localStorage.atlasOrder=Array.from($('main').children,x=>x.id).join(',');
+ s.ondrop=e=>{e.preventDefault();if(active&&active!==s){s.before(active);save()}active=null};
+ h.onkeydown=e=>{if(e.key==='ArrowUp'&&s.previousElementSibling)s.previousElementSibling.before(s);
+ if(e.key==='ArrowDown'&&s.nextElementSibling)s.nextElementSibling.after(s);save();h.focus()};
+}
+function stars(){
+ ctx.clearRect(0,0,950,560);hits=[];
+ const coords=cloud.map(([word,list],i)=>{
+ let y=1-2*(i+.5)/cloud.length,r=Math.sqrt(1-y*y),a=i*2.4+yaw,x=r*Math.cos(a),z=r*Math.sin(a);
+ let depth=z*Math.cos(pitch)-y*Math.sin(pitch),scale=zoom*230/(1.55-.5*depth);
+ return {x:475+x*scale*1.75,y:280+(y*Math.cos(pitch)+z*Math.sin(pitch))*scale,depth,list,word}
+ }).sort((a,b)=>a.depth-b.depth);
+ for(const p of coords){
+ ctx.globalAlpha=.64+p.depth*.34;ctx.fillStyle=color();ctx.font=(18+Math.min(15,p.list.length)*1.3+p.depth*5)+'px system-ui';
+ ctx.textAlign='center';ctx.fillText(p.word,p.x,p.y);hits.push(p)
+ }
+}
+canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);drag=[e.clientX,e.clientY];start=drag};
+canvas.onpointermove=e=>{if(drag){yaw+=(e.clientX-drag[0])*.013;pitch+=(e.clientY-drag[1])*.013;drag=[e.clientX,e.clientY];stars()}};
+canvas.onpointerup=e=>{drag=null;if(!start||Math.hypot(e.clientX-start[0],e.clientY-start[1])>5)return;
+ const b=canvas.getBoundingClientRect(),x=(e.clientX-b.left)*950/b.width,y=(e.clientY-b.top)*560/b.height;
+ const p=hits.reduce((a,c)=>!a||Math.hypot(c.x-x,c.y-y)<Math.hypot(a.x-x,a.y-y)?c:a,null);
+ if(p)$('#sky p').textContent=p.word+' · '+p.list.slice(0,4).map(v=>v.title).join(' ／ ')};
+canvas.onwheel=e=>{e.preventDefault();zoom=Math.max(.5,Math.min(3,zoom-e.deltaY*.002));stars()};
+function shape(tag,attrs,text=''){let e=document.createElementNS(svg.namespaceURI,tag);for(let k in attrs)e.setAttribute(k,attrs[k]);e.textContent=text;svg.append(e)}
+function draw(){
+ const at=times[+time.value],latest=new Map(),topics=new Map(),days=new Map();
+ $('output').textContent=new Date(at*1000).toISOString().slice(0,16)+' UTC';
+ for(let f of data.frames)if(f.at<=at)latest.set(f.key,f);
+ const rankings=[];items=[];$('#sky p').textContent='';
+ for(const [key,f] of latest){
+ let total=0,n=0;
+ for(let [id,count] of f.points){
+ let v={...data.videos[id],key};items.push(v);if(count!==null){total+=count;n++}
+ for(const w of v.words){if(!topics.has(w))topics.set(w,[]);topics.get(w).push(v)}
+ if(v.date&&(!$('select').selectedIndex||count!==null))days.set(v.date,(days.get(v.date)||0)+($('select').selectedIndex?count:1))
+ }
+ rankings.push({key,total:n?total:null})
+ }
+ rankings.sort((a,b)=>(b.total??-1)-(a.total??-1));
+ for(let e of $('#bars').children)e.hidden=true;
+ $('#bars').style.height=rankings.length*54+'px';
+ rankings.forEach(({key,total},i)=>{
+ let el=Array.from($('#bars').children).find(e=>e.dataset.key===key);
+ if(!el){el=node($('#bars'),'article');el.dataset.key=key;node(el,'span');node(el,'i')}
+ el.hidden=false;el.style.transform='translateY('+(54*i+10)+'px)';
+ el.firstChild.textContent=key+' · '+(total?.toLocaleString()??'—');
+ el.lastChild.style.width=(100*total/(rankings[0].total||1))+'%'
+ });
+ cloud=[...topics].sort((a,b)=>b[1].length-a[1].length).slice(0,36);stars();
+ $('#heat').replaceChildren();$('#year p').textContent='最近 365 天 · 點選日期查看數值';
+ let max=Math.max(1,...days.values());
+ for(let i=364;i>=0;i--){let day=new Date((at-i*86400)*1000).toISOString().slice(0,10),v=days.get(day);
+ let cell=node($('#heat'),'b');cell.title=day+' · '+(v??'—');cell.style.opacity=v==null?.08:.25+.75*v/max;cell.onclick=()=>$('#year p').textContent=cell.title}
+ svg.replaceChildren();
+ let links=cloud.slice(0,6),weight=links.reduce((n,[w,l])=>n+l.length,0)||1,unit=210/weight,offset=20,ends=new Map();
+ for(const key of latest.keys()){let size=links.reduce((n,[w,l])=>n+l.filter(x=>x.key===key).length,0)*unit;
+ ends.set(key,offset);shape('text',{x:366,y:offset+size/2+5,fill:'currentColor'},key.slice(0,15));offset+=size+12}
+ offset=20;
+ for(let [w,l] of links){
+ shape('text',{x:2,y:offset+l.length*unit/2+5,fill:'currentColor'},w.slice(0,12));
+ for(let [k,y] of ends){let h=l.filter(v=>v.key===k).length*unit;if(!h)continue;
+ let a=offset+h/2,b=y+h/2;
+ shape('path',{d:'M125 '+a+' C235 '+a+' 250 '+b+' 355 '+b,fill:'none',stroke:color(),'stroke-width':h,opacity:.52});
+ ends.set(k,y+h);offset+=h}
+ offset+=12
+ }
+}
+time.oninput=draw;$('select').onchange=draw;
+$('#play').onclick=()=>{if(!data)return;if(timer){clearInterval(timer);timer=null;$('#play').textContent='▶ 回放';return}
+ if(time.value===time.max)time.value=0;draw();$('#play').textContent='Ⅱ 暫停';
+ timer=setInterval(()=>{if(time.value===time.max){$('#play').click();return}time.stepUp();draw()},900)};
+fetch('/api/v1/atlas').then(r=>r.json()).then(d=>{
+ if(!d.frames?.length)throw Error();data=d;times=[...new Set(data.frames.map(f=>f.at))];time.max=times.length-1;time.value=time.max;
+ $('#msg').textContent=times.length+' 個觀測時點 · 拖曳標題可排列卡片，鍵盤可使用上下鍵';draw()
+}).catch(()=>$('#msg').textContent='請先在追蹤清單加入頻道並更新快照。')
+</script></html>

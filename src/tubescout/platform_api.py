@@ -60,6 +60,10 @@ def platform(db, lock):
                 result = jobs(db, enqueue=post)
             elif action == "discovery":
                 result = discover(targets, videos, db=db)
+            elif action == "atlas":
+                from tubescout.atlas import atlas
+
+                result = atlas(targets, db)
             elif action == "topics":
                 result = topics(targets, db)
             elif action == "network":
@@ -81,6 +85,7 @@ def platform(db, lock):
 
     assets = {
         "/app": ("app.html", "text/html"),
+        "/atlas": ("atlas.html", "text/html"),
         "/sw.js": ("sw.js", "text/javascript"),
         "/manifest.webmanifest": ("manifest.webmanifest", "application/manifest+json"),
         "/192.png": ("192.png", "image/png"),

@@ -2,6 +2,10 @@
 
 All notable changes to TubeScout are documented in this file.
 
+## [2.3.0] - 2026-12-31
+
+- Visualize channel history with a rotating topic galaxy, replay, heatmap and flow dashboard
+
 ## [2.2.0] - 2026-12-31
 
 - Add strategy copilot, channel diagnostics, upload scenarios and content calendars
