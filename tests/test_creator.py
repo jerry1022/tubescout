@@ -68,3 +68,23 @@ def test_intel(tmp_path, monkeypatch):
 
     monkeypatch.setattr("tubescout.intel.get_engine", lambda: SimpleNamespace(_api_get=lambda *_: {"items": []}))
     assert check_missing(["a"])["a"] == "unavailable_or_private"
+
+
+def test_feedback(monkeypatch):
+    from types import SimpleNamespace
+
+    from tubescout.audience import audience
+    from tubescout.models import VideoComment
+
+    def fetch(vid, **kwargs):
+        texts = (
+            ["Please explain cameras?", "telegram", "Please explain cameras?"]
+            if vid.endswith("1")
+            else ["Cameras next episode?"]
+        )
+        return SimpleNamespace(comments=[VideoComment(None, None, None, t) for t in texts])
+
+    monkeypatch.setattr("tubescout.audience.video_comments", fetch)
+    data = audience(["short000001", "short000002"])
+    assert data["duplicates"] == data["suspected_spam"] == 1
+    assert data["next_episode"]["topic"] == "cameras" and data["faq"][0]["count"] == 2

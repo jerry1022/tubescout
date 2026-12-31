@@ -343,3 +343,5 @@ Use `tubescout strategy @demo --question "頻道健檢" --weekly 3 --seconds 60`
 Open /atlas from /app for an interactive 3D topic sphere, animated rankings, trailing-year heatmap and weighted title flows. Time travel uses up to 1,500 snapshots per channel. Missing observations carry forward the last available sample. Theme and layout preferences stay in this browser.
 
 Run tubescout intelligence @demo @rival for the seven days ending at the newest saved observation. Add --online to check up to 50 missing IDs via the official API and scan five descriptions per channel for disclosed partners. Leaving a sample does not prove deletion. Private and removed videos can be indistinguishable. Capture thumbnails separately. Edits use adjacent observed rates and do not establish causation.
+
+Use `tubescout audience VIDEO_ID VIDEO_ID` to inspect recent comments, weekly sentiment, repeated topic requests and FAQ outlines. Matching uses normalized text, keyword overlap and heuristic spam flags. Results are samples and include public excerpts. No author identifiers are collected in the report.

@@ -2,6 +2,10 @@
 
 All notable changes to TubeScout are documented in this file.
 
+## [2.5.0] - 2026-12-31
+
+- Group cross-video feedback into weekly sentiment, requests and FAQ episode briefs
+
 ## [2.4.0] - 2026-12-31
 
 - Report weekly rival changes, observed edit effects, sponsorships and synchronized topics

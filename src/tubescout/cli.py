@@ -773,3 +773,14 @@ def intelligence(targets: list[str], online: bool = False, db: str | None = None
         typer.echo(dumps(weekly(targets, db, online)))
     except ValueError as exc:
         _fail(exc)
+
+
+@app.command()
+def audience(videos: list[str]):
+    """Group public comments by week, unmet requests and cross-video FAQs."""
+    from tubescout.audience import audience as analyze
+
+    try:
+        typer.echo(dumps(analyze(videos)))
+    except ValueError as exc:
+        _fail(exc)
