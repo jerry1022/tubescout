@@ -27,6 +27,7 @@ def test_mcp_tool_registration_and_execution(fake_engine, tmp_path: Path, monkey
                 "channel_watchlist",
                 "creator_studio",
                 "batch_radar",
+                "creator_intelligence",
                 "research_batch",
                 "opportunity_radar",
                 "channel_stats",
@@ -48,6 +49,7 @@ def test_mcp_tool_registration_and_execution(fake_engine, tmp_path: Path, monkey
             for name in (
                 "creator_studio",
                 "batch_radar",
+                "creator_intelligence",
                 "research_batch",
                 "opportunity_radar",
                 "channel_stats",

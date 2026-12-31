@@ -280,3 +280,18 @@ uv run tubescout export @mychannel @rival -o report.xlsx
 - `tubescout maintain --days 180` 預覽過期資料。加 `--archive backup.db.gz` 建立完整備份，另加 `--apply` 才會刪除舊快照，每個頻道保留最後一筆。
 - `tubescout daily` 列出追蹤摘要。加 `--at 00:00 --refresh` 會在程序開啟期間每天台灣時間早上八點抓取。MCP 的 daily_intelligence 和 creator_lab 提示可由連接的 AI 生成文字，research_batch 可整批分析。
 - `tubescout owner --csv studio.csv` 僅在本機分析 YouTube Studio 匯出的各影片曝光點閱率百分比。OAuth 需安裝 owner 額外依賴與自備 Google 桌面 OAuth 用戶端，操作見英文說明。請勿分享金鑰或報表。
+
+## 3.0 創作情報
+
+先用 `tubescout watch add @demo @rival` 建立追蹤清單，再執行 `tubescout watch run` 與 `tubescout serve`。把範例換成實際頻道。瀏覽器開啟 /app，從導覽列進入 /atlas 歷史圖表、/brief 每日情報或 /ops 診斷頁面。
+
+| 指令 | 用途 |
+| --- | --- |
+| forecast @demo | 用首日實測值和至少五支已滿七天的同類影片估算七日觀看區間。分數是排名，回測只用當時已成熟的樣本。 |
+| strategy @demo --weekly 3 --seconds 60 | 內容健檢、情境試算與 30 天行事曆。透過 MCP strategy_copilot 可自由提問。 |
+| intelligence @demo @rival | 最新快照往前七天的競品變動，另加 --online 查可見狀態與合作揭露。 |
+| audience VIDEO_ID VIDEO_ID | 留言情緒、重複文字、需求分群與 FAQ 企劃。 |
+| experiment @demo | 實驗紀錄與重複勝出策略。輸入方式見英文文件。 |
+| agent --refresh --at 00:00 | 常駐執行，每天台灣時間早上八點產生情報。另加 --model 名稱可使用本機 Ollama。 |
+
+未啟用模型時使用範本。昨日結果是按歷史觀測重建的回測。無法從公開資訊斷定推薦原因或區分所有刪除與私人影片。同步、備份、PostgreSQL 公開快照鏡像、Redis 快取和診斷皆需自行啟用。私人分析不加入情報。預設不發送通知。

@@ -58,6 +58,10 @@ def platform(db, lock):
             videos = q.getlist("video")
             if action in ("refresh", "jobs"):
                 result = jobs(db, enqueue=post)
+            elif action == "brief":
+                from tubescout.agent import brief
+
+                result = brief(targets, db=db)
             elif action == "discovery":
                 result = discover(targets, videos, db=db)
             elif action == "atlas":
@@ -90,6 +94,7 @@ def platform(db, lock):
     assets = {
         "/app": ("app.html", "text/html"),
         "/ops": ("ops.html", "text/html"),
+        "/brief": ("brief.html", "text/html"),
         "/atlas": ("atlas.html", "text/html"),
         "/sw.js": ("sw.js", "text/javascript"),
         "/manifest.webmanifest": ("manifest.webmanifest", "application/manifest+json"),

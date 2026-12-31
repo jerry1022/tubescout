@@ -860,3 +860,46 @@ def diagnostics():
     from tubescout.operations import usage
 
     typer.echo(dumps(usage()))
+
+
+@app.command()
+def agent(at: str | None = None, idea: str = "", refresh: bool = False, online: bool = False,
+          model: str | None = None, notify: str | None = None, db: str | None = None):
+    """Run once or stay active at HH:MM UTC. Network reads, local model and delivery are opt-in."""
+    import sqlite3
+    from datetime import datetime, timezone
+    from time import sleep
+
+    from tubescout.agent import brief, local_model, summary
+    from tubescout.digest import delay
+    from tubescout.monitor import deliver
+    from tubescout.watch import watch as run_watch
+
+    if notify and notify not in ("discord", "telegram"):
+        _fail(ValueError("Choose telegram or discord"))
+    if at:
+        try:
+            delay(at, datetime.now(timezone.utc))
+        except ValueError as exc:
+            _fail(exc)
+    while True:
+        if at:
+            sleep(delay(at, datetime.now(timezone.utc)))
+        try:
+            state = run_watch("run" if refresh else "list", db=db)
+            keys = [k for k in state["targets"] if k not in state.get("errors", {})]
+            if not keys:
+                raise ValueError("No available channels")
+            data = brief(keys, idea, db, online=online)
+            data["failed_channels"] = list(state.get("errors", {}))
+            if model:
+                data["memo"] = local_model(model, data)
+            typer.echo(dumps(data))
+            if notify:
+                deliver(notify, data.get("memo", summary(data))[:1800])
+        except (ValueError, RuntimeError, sqlite3.Error, OSError) as exc:
+            if not at:
+                _fail(exc)
+            typer.echo(f"Brief failed ({type(exc).__name__}). Retrying next scheduled day.", err=True)
+        if not at:
+            break

@@ -155,3 +155,38 @@ def test_events(tmp_path):
             save_snapshot(sample_channel(), db)
             socket.send_text("check")
             assert rev != socket.receive_json()
+
+
+def test_agent(tmp_path):
+    from tubescout.agent import brief, instruction, summary
+    from tubescout.watch import watch
+
+    db = tmp_path / "test"
+    cohort(db)
+    watch("add", ["@demo"], db=db)
+    data = brief(db=db, now=datetime(2025, 3, 10, tzinfo=timezone.utc))
+    assert len(data["concepts"]) == 5 and data["backtest"]["n"] == 2
+    assert data["yesterday"][0]["observed"] == 318
+    assert "untrusted" in instruction(data) and "開場" in summary(data)
+
+
+def test_local_agent(monkeypatch):
+    import json
+    from types import SimpleNamespace
+
+    from tubescout.agent import local_model
+
+    def conn(host, port, timeout):
+        assert host == "127.0.0.1" and port == 11434
+
+        def request(method, path, body, headers):
+            assert path == "/api/generate" and json.loads(body)["stream"] is False
+
+        return SimpleNamespace(
+            request=request,
+            close=lambda: None,
+            getresponse=lambda: SimpleNamespace(status=200, read=lambda _: b'{"response":"memo"}'),
+        )
+
+    monkeypatch.setattr("tubescout.agent.HTTPConnection", conn)
+    assert local_model("local", {}) == "memo"

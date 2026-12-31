@@ -2,6 +2,10 @@
 
 All notable changes to TubeScout are documented in this file.
 
+## [3.0.0] - 2026-12-31
+
+- Deliver a daily creator agent, printable brief, MCP guidance and optional local generation
+
 ## [2.7.0] - 2026-12-31
 
 - Add workspace sync, PostgreSQL replication, Redis caching, recovery and live diagnostics
