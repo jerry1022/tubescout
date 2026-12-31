@@ -813,7 +813,7 @@ def experiment(target: str, video: str | None = None, kind: str = "title", contr
 
 
 @app.command()
-def group(label: str, targets: list[str] | None = None, db: str | None = None):
+def group(label: str, targets: list[str] | None = typer.Argument(None), db: str | None = None):
     """Save a named group of channels, or list its members."""
     from tubescout.operations import groups
 

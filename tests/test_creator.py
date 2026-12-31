@@ -104,6 +104,22 @@ def test_experiment(tmp_path):
     assert result["records"][0]["historical"]["n"] == 6
 
 
+def test_group_cli(tmp_path, monkeypatch):
+    import json
+
+    from typer.testing import CliRunner
+
+    from tubescout.cli import app
+
+    monkeypatch.setenv("HOME", str(tmp_path))
+    db = str(tmp_path / "db")
+    runner = CliRunner()
+    for args in (["@demo", "@rival"], []):
+        result = runner.invoke(app, ["group", "peers", *args, "--db", db])
+        assert result.exit_code == 0, result.output
+        assert json.loads(result.output) == ["@demo", "@rival"]
+
+
 def test_operations(tmp_path, monkeypatch):
     import time
 
