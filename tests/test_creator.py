@@ -88,3 +88,17 @@ def test_feedback(monkeypatch):
     data = audience(["short000001", "short000002"])
     assert data["duplicates"] == data["suspected_spam"] == 1
     assert data["next_episode"]["topic"] == "cameras" and data["faq"][0]["count"] == 2
+
+
+def test_experiment(tmp_path):
+    from tubescout.experiments import contrast, experiments
+
+    db = tmp_path / "db"
+    cohort(db)
+    assert contrast(20, 1, 20, 9)["outcome"] == "insufficient"
+    assert contrast(500, 30, 500, 31)["outcome"] == "inconclusive"
+    for i in range(4, 7):
+        result = experiments("@demo", f"short{i:06}", "title", "old", "number", "idea", [1000, 60, 1000, 150], db)
+    assert len(result["knowledge"]) == 3
+    assert result["repeat_winners"][0]["label"] == "number"
+    assert result["records"][0]["historical"]["n"] == 6

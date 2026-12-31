@@ -2,6 +2,10 @@
 
 All notable changes to TubeScout are documented in this file.
 
+## [2.6.0] - 2026-12-31
+
+- Track creative experiments with age-matched controls, CTR intervals and repeat winners
+
 ## [2.5.0] - 2026-12-31
 
 - Group cross-video feedback into weekly sentiment, requests and FAQ episode briefs

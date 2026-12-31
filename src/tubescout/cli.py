@@ -784,3 +784,18 @@ def audience(videos: list[str]):
         typer.echo(dumps(analyze(videos)))
     except ValueError as exc:
         _fail(exc)
+
+
+@app.command()
+def experiment(target: str, video: str | None = None, kind: str = "title", control: str = "", variant: str = "",
+               idea: str = "", counts: str | None = None, db: str | None = None):
+    """List or record a test. --counts A_impressions,A_clicks,B_impressions,B_clicks."""
+    from tubescout.experiments import experiments
+
+    try:
+        values = list(map(int, counts.split(","))) if counts else None
+        if values is not None and len(values) != 4:
+            raise ValueError("Supply four counts")
+        typer.echo(dumps(experiments(target, video, kind, control, variant, idea, values, db)))
+    except ValueError as exc:
+        _fail(exc)
