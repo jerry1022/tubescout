@@ -23,11 +23,11 @@ def profile(rows):
     )
 
 
-def strategy(targets, question="", weekly=2, seconds=300, db=None):
+def strategy(targets, question="", weekly=2, seconds=300, db=None, *, samples=None):
     if not 1 <= weekly <= 14 or not 1 <= seconds <= 86400:
         raise ValueError("Use 1–14 uploads per week and positive duration")
     channels = []
-    for key, frames in history(targets, db).items():
+    for key, frames in (samples or history(targets, db)).items():
         rows = sorted(
             [p[-1][1] for p in series(frames).values() if p[-1][1].get("upload_date")],
             key=lambda r: r["upload_date"],

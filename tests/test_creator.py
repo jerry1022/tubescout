@@ -190,3 +190,11 @@ def test_local_agent(monkeypatch):
 
     monkeypatch.setattr("tubescout.agent.HTTPConnection", conn)
     assert local_model("local", {}) == "memo"
+
+
+def test_growth_scenarios():
+    from tubescout.forecast import estimate
+
+    assert estimate([(10, 30)] * 19, 25)["breakout_share_pct"] is None
+    pred = estimate([(10, 30)] * 20, 25)
+    assert pred["breakout_share_pct"] == 100 and pred["breakout_threshold"] == 60

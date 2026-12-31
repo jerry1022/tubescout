@@ -42,9 +42,25 @@ function stars(){
  let depth=z*Math.cos(pitch)-y*Math.sin(pitch),scale=zoom*230/(1.55-.5*depth);
  return {x:475+x*scale*1.75,y:280+(y*Math.cos(pitch)+z*Math.sin(pitch))*scale,depth,list,word}
  }).sort((a,b)=>a.depth-b.depth);
- for(const p of coords){
- ctx.globalAlpha=.64+p.depth*.34;ctx.fillStyle=color();ctx.font=(18+Math.min(15,p.list.length)*1.3+p.depth*5)+'px system-ui';
- ctx.textAlign='center';ctx.fillText(p.word,p.x,p.y);hits.push(p)
+ // Prioritize foreground labels. Displace nearby text while preserving the depth projection.
+ for(const p of coords.reverse()){
+ const size=23+Math.min(14,p.list.length)+p.depth*5;
+ ctx.font='500 '+size+'px system-ui';
+ p.label=p.word.length>15?p.word.slice(0,14)+'…':p.word;
+ p.width=ctx.measureText(p.label).width;
+ p.height=size;
+ const origin=p.y;
+ let found=false;
+ for(let j=0;j<17;j++){
+ p.y=origin+(j%2?1:-1)*Math.ceil(j/2)*12;
+ if(p.y<size||p.y>550||p.x<p.width/2||p.x>950-p.width/2)continue;
+ if(hits.every(q=>Math.abs(p.x-q.x)>(p.width+q.width)/2+15||Math.abs(p.y-q.y)>(p.height+q.height)/2+10)){
+ found=true;break
+ }
+ }
+ if(!found)continue;
+ ctx.globalAlpha=.72+p.depth*.26;ctx.fillStyle=color();
+ ctx.textAlign='center';ctx.fillText(p.label,p.x,p.y);hits.push(p)
  }
 }
 canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);drag=[e.clientX,e.clientY];start=drag};
@@ -52,12 +68,12 @@ canvas.onpointermove=e=>{if(drag){yaw+=(e.clientX-drag[0])*.013;pitch+=(e.client
 canvas.onpointerup=e=>{drag=null;if(!start||Math.hypot(e.clientX-start[0],e.clientY-start[1])>5)return;
  const b=canvas.getBoundingClientRect(),x=(e.clientX-b.left)*950/b.width,y=(e.clientY-b.top)*560/b.height;
  const p=hits.reduce((a,c)=>!a||Math.hypot(c.x-x,c.y-y)<Math.hypot(a.x-x,a.y-y)?c:a,null);
- if(p)$('#sky p').textContent=p.word+' · '+p.list.slice(0,4).map(v=>v.title).join(' ／ ')};
+ if(p&&Math.abs(p.x-x)<p.width/2+25&&Math.abs(p.y-y)<p.height+10)$('#sky p').textContent=p.word+' · '+p.list.slice(0,4).map(v=>v.title).join(' ／ ')};
 canvas.onwheel=e=>{e.preventDefault();zoom=Math.max(.5,Math.min(3,zoom-e.deltaY*.002));stars()};
 function shape(tag,attrs,text=''){let e=document.createElementNS(svg.namespaceURI,tag);for(let k in attrs)e.setAttribute(k,attrs[k]);e.textContent=text;svg.append(e)}
 function draw(){
  const at=times[+time.value],latest=new Map(),topics=new Map(),days=new Map();
- $('output').textContent=new Date(at*1000).toISOString().slice(0,16)+' UTC';
+ $('output').textContent=new Date(at*1000).toISOString().slice(0,16).replace('T',' ')+' UTC';
  for(let f of data.frames)if(f.at<=at)latest.set(f.key,f);
  const rankings=[];items=[];$('#sky p').textContent='';
  for(const [key,f] of latest){
@@ -89,11 +105,13 @@ function draw(){
  for(const key of latest.keys()){let size=links.reduce((n,[w,l])=>n+l.filter(x=>x.key===key).length,0)*unit;
  ends.set(key,offset);shape('text',{x:366,y:offset+size/2+5,fill:'currentColor'},key.slice(0,15));offset+=size+12}
  offset=20;
+ let ink=0;
  for(let [w,l] of links){
+ const tint=[color(),'#6dc4ed','#d399eb','#ffb591','#78cacc','#e4d481'][ink++];
  shape('text',{x:2,y:offset+l.length*unit/2+5,fill:'currentColor'},w.slice(0,12));
  for(let [k,y] of ends){let h=l.filter(v=>v.key===k).length*unit;if(!h)continue;
  let a=offset+h/2,b=y+h/2;
- shape('path',{d:'M125 '+a+' C235 '+a+' 250 '+b+' 355 '+b,fill:'none',stroke:color(),'stroke-width':h,opacity:.52});
+ shape('path',{d:'M125 '+a+' C235 '+a+' 250 '+b+' 355 '+b,fill:'none',stroke:tint,'stroke-width':h,opacity:.63});
  ends.set(k,y+h);offset+=h}
  offset+=12
  }

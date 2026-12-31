@@ -59,9 +59,14 @@ def estimate(prior, early):
     if len(prior) < 5 or not early:
         return None
     ratios = sorted(b / a for a, b in prior)
+    threshold = 2 * median(b for _, b in prior)
     # Empirical order statistics, not a model confidence interval.
     return dict(
         n=len(prior),
+        breakout_threshold=threshold,
+        breakout_share_pct=round(100 * sum(early * r >= threshold for r in ratios) / len(prior), 1)
+        if len(prior) >= 20 and threshold > 0
+        else None,
         score=round(100 * sum(a < early for a, _ in prior) / len(prior)),
         low=round(early * ratios[len(ratios) // 10]),
         expected=round(early * median(ratios)),
@@ -70,11 +75,11 @@ def estimate(prior, early):
     )
 
 
-def forecast(targets, db=None):
+def forecast(targets, db=None, *, samples=None):
     rows = []
     revivals = []
     missing = 0
-    for key, frames in history(targets, db).items():
+    for key, frames in (samples or history(targets, db)).items():
         for vid, points in series(frames).items():
             known = [(t, v["view_count"]) for t, v in points if v.get("view_count") is not None]
             rates = [

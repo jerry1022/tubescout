@@ -7,7 +7,7 @@ from datetime import datetime, timedelta, timezone
 from http.client import HTTPConnection
 
 from tubescout.discovery import discover
-from tubescout.forecast import forecast
+from tubescout.forecast import forecast, history
 from tubescout.intel import weekly
 from tubescout.lab import lab
 from tubescout.strategy import strategy
@@ -19,9 +19,10 @@ def brief(targets=None, idea="", db=None, now=None, online=False):
     targets = targets or watch("list", db=db)["targets"]
     if not targets:
         raise ValueError("Add channels first")
-    plan = strategy(targets, idea, db=db)
-    rivals = weekly(targets, db, online)
-    predictions = forecast(targets, db)
+    samples = history(targets, db)
+    plan = strategy(targets, idea, db=db, samples=samples)
+    rivals = weekly(targets, db, online, samples=samples, plan=plan)
+    predictions = forecast(targets, db, samples=samples)
     results = []
     live = []
     for r in predictions["launches"]:
@@ -38,7 +39,9 @@ def brief(targets=None, idea="", db=None, now=None, online=False):
         :2
     ]
     topic = idea or (trends or [plan["calendar"][0]["topic"]])[0]
-    creative = lab(targets[:1], topic, db=db)
+    creative = lab(
+        targets[:1], topic, db=db, battle=[r for r in report["battle"] if r["channel"] == next(iter(samples))]
+    )
     titles = [r["title"] for r in creative["titles"]] + [f"{topic}｜新手與進階做法實測"]
     shots = ["主體特寫", "左右對照", "三個錯誤標記", "步驟全景", "成果前後對照"]
     script = [
@@ -69,7 +72,7 @@ def brief(targets=None, idea="", db=None, now=None, online=False):
         yesterday=results,
         simultaneous=rivals["simultaneous"][:5],
         changes=rivals["strategy"],
-        revivals=predictions["revivals"][:5],
+        revivals=[r for r in predictions["revivals"] if 0 <= now.timestamp() - r["at"] <= 604800][:5],
         edits=rivals["edits"][:10],
         availability=rivals["availability"],
         disclosures=rivals["disclosures"],

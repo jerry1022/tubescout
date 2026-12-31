@@ -33,8 +33,8 @@ def check_missing(ids):
         return dict.fromkeys(ids, "check_failed")
 
 
-def weekly(targets, db=None, online=False):
-    samples = history(targets, db)
+def weekly(targets, db=None, online=False, *, samples=None, plan=None):
+    samples = samples or history(targets, db)
     end = max((max(f) for f in samples.values() if f), default=0)
     start = end - 7 * 86400
     edits = []
@@ -111,5 +111,5 @@ def weekly(targets, db=None, online=False):
         disclosures=brands,
         unreadable=issues,
         simultaneous=sync,
-        strategy=strategy(targets, db=db)["channels"],
+        strategy=(plan or strategy(targets, db=db, samples=samples))["channels"],
     )

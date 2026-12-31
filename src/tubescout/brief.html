@@ -21,9 +21,11 @@ fetch('/api/v1/brief').then(r=>r.json()).then(d=>{
  block('02　小頻道爆款',d.breakouts.map(r=>r.channel+' · '+r.title+' · '+r.outlier+'×'));
  block('03　標題與縮圖',d.concepts.map(r=>r.title+' ／ '+r.thumbnail));
  block('04　拍攝腳本',d.script.map(r=>r.stage+' · '+r.action));
- block('05　七日觀看區間',d.forecasts.map(r=>r.video+' · '+r.prediction.low+' – '+r.prediction.high+' · n='+r.prediction.n));
+ block('05　七日觀看區間',d.forecasts.map(r=>r.video+' · 排名 '+r.prediction.score+' · '+r.prediction.low+' – '+r.prediction.high+' · n='+r.prediction.n));
  block('06　昨日到期回測',d.yesterday.map(r=>r.video+' · 預估 '+r.estimate+' ／ 實際 '+r.observed));
  block('07　競品變化',d.changes.flatMap(r=>r.alerts.map(a=>r.channel+' · '+a)));
  block('08　近期包裝調整',d.edits.map(r=>r.video+' · '+r.kind+' · 每小時 '+(r.before_hourly??'—')+' → '+(r.after_hourly??'—')));
+ block('09　重新加速',d.revivals.map(r=>r.channel+' · '+r.video+' · 每小時 +'+r.hourly));
+ block('10　多頻道同步發布',d.simultaneous.map(r=>r.topic+' · '+Object.keys(r.examples).join(' ／ ')));
 }).catch(()=>document.querySelector('span').textContent='請先加入追蹤頻道並儲存快照。')
 </script></html>
