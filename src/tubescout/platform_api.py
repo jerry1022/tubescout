@@ -58,6 +58,28 @@ def platform(db, lock):
             videos = q.getlist("video")
             if action in ("refresh", "jobs"):
                 result = jobs(db, enqueue=post)
+            elif action == "companion":
+                from tubescout.forecast import forecast
+                from tubescout.validate import validate_video_target
+
+                vid = validate_video_target(q.get("video", "")).video_id
+                result = {"missing": True}
+                for target in targets:
+                    try:
+                        item = next((r for r in discover([target], db=db)["battle"] if r["video"] == vid), None)
+                    except ValueError:
+                        continue
+                    if item:
+                        result = {k: item[k] for k in ("channel", "video", "hourly", "views_per_sub", "outlier")}
+                        result["score"] = next(
+                            (
+                                r["prediction"]["score"]
+                                for r in forecast([target], db)["launches"]
+                                if r["video"] == vid and r["prediction"]
+                            ),
+                            None,
+                        )
+                        break
             elif action == "brief":
                 from tubescout.agent import brief
 

@@ -113,3 +113,20 @@ def test_business(tmp_path):
         )
 
     assert revenue(SimpleNamespace(get=get), "2025-01-01", "2025-01-02")["estimated_usd"] == 5
+
+
+def test_companion(tmp_path):
+    from starlette.testclient import TestClient
+
+    from tests.helpers import sample_channel
+    from tubescout.storage import save_snapshot
+    from tubescout.watch import watch
+    from tubescout.web import application
+
+    db = tmp_path / "d"
+    save_snapshot(sample_channel(), db)
+    watch("add", ["@demo"], db=db)
+    with TestClient(application(db), base_url="http://localhost") as client:
+        r = client.get("/api/v1/companion?video=short000001").json()
+        assert r["outlier"] == 3.4 and "curve" not in r
+        assert client.get("/api/v1/companion?video=unknown0001").json()["missing"]
