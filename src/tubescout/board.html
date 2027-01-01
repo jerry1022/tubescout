@@ -1,0 +1,42 @@
+<!doctype html><html lang="zh-Hant"><meta charset=utf-8><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TubeScout · Production</title>
+<style>
+*{box-sizing:border-box}body{font:16px/1.55 system-ui;color:#173d39;background:#f6f7ef;padding:2%;max-width:1500px;margin:auto}
+form,header{display:flex;align-items:center;gap:10px;flex-wrap:wrap}header{justify-content:space-between}a{color:inherit}input,button,select{font:inherit;padding:9px 12px;border-radius:10px;border:1px solid #cddbd0;max-width:100%}button{background:#174438;color:white;cursor:pointer}
+main{display:grid;grid-template-columns:repeat(5,minmax(210px,1fr));gap:12px;overflow:auto}
+section{background:#e2eae1;border-radius:18px;padding:14px;min-height:55vh}section:last-child{background:#ccedba}h2{font-size:18px}
+article{background:white;box-shadow:0 3px 6px #163c2d0c;border-radius:12px;padding:14px;margin:10px 0;overflow-wrap:anywhere}
+article[draggable=true]{cursor:grab}small{display:block;margin:9px 0;color:#59776c}select{width:100%;font-size:13px}
+[hidden]{display:none}
+</style><header><a href="/app">← TubeScout</a><form id="login"><input type=password placeholder="成員金鑰" required autocomplete=off><button>登入</button></form></header>
+<h1>製作看板</h1><form hidden id="create"><input placeholder="影片標題" maxlength=180 required><input type=date required><input placeholder="負責人" maxlength=48><button>加入靈感</button></form>
+<p role=status>使用 tubescout member 建立檢視或編輯金鑰。</p><main></main>
+<script>
+let secret='',drag,serial=0;const $=q=>document.querySelector(q),labels=['靈感','腳本','拍攝','剪輯','已發布'];
+function el(p,t,s){const n=document.createElement(t);n.textContent=s;p.append(n);return n}
+async function load(change=null){
+ const rev=++serial;
+ try{
+ let res=await fetch('/api/board/state',{method:'POST',headers:{Authorization:'Bearer '+secret,'Content-Type':'application/json'},body:JSON.stringify(change)});
+ if(rev!==serial)return;
+ if(res.status===409){alert('內容已變更，請重新確認');return load()}
+ if(!res.ok){if(res.status===403){secret='';$('main').replaceChildren();$('#create').hidden=true}throw Error()}
+ const data=await res.json(),can=data.role==='editor';
+ $('#create').hidden=!can;$('p').textContent=can?'拖曳卡片或選擇階段。':'唯讀模式';$('main').replaceChildren();
+ data.stages.forEach((stage,i)=>{
+ const col=el($('main'),'section',''),cards=data.cards.filter(c=>c.stage===stage);el(col,'h2',labels[i]+' · '+cards.length);
+ if(can){col.ondragover=e=>e.preventDefault();col.ondrop=e=>{e.preventDefault();if(drag)load({...drag,stage});drag=null}}
+ for(const c of cards){
+ const a=el(col,'article',c.title);el(a,'small',c.due+' · '+c.assignee);
+ if(can){
+ a.draggable=true;const record={id:c.id,revision:c.revision};a.ondragstart=()=>drag=record;a.ondragend=()=>drag=null;
+ let select=el(a,'select','');labels.forEach((l,j)=>el(select,'option',l).value=data.stages[j]);select.value=stage;select.onchange=()=>load({...record,stage:select.value})
+ }
+ }
+ });return true
+ }catch{$('p').textContent='請檢查連線、金鑰與負責人名稱。'}
+}
+$('#login').onsubmit=e=>{e.preventDefault();secret=e.target[0].value;e.target.reset();load()};
+$('#create').onsubmit=async e=>{e.preventDefault();const f=e.target;if(await load({title:f[0].value,due:f[1].value,assignee:f[2].value}))f.reset()};
+setInterval(()=>{if(secret&&!drag&&!document.querySelector('select:focus'))load()},15000)
+</script></html>

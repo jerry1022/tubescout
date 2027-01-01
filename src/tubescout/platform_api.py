@@ -116,6 +116,7 @@ def platform(db, lock):
     assets = {
         "/app": ("app.html", "text/html"),
         "/ops": ("ops.html", "text/html"),
+        "/board": ("board.html", "text/html"),
         "/brief": ("brief.html", "text/html"),
         "/atlas": ("atlas.html", "text/html"),
         "/sw.js": ("sw.js", "text/javascript"),

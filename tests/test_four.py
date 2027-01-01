@@ -141,3 +141,38 @@ def test_memory(tmp_path):
     assert memory("search", "照片", db=db)[0]["source"].endswith("short000001")
     p = personalize(["photo", "other"], db)
     assert p["topics"] == ["other"] and p["preferences"][0]["body"] == "quick"
+
+
+def test_board(tmp_path):
+    import pytest
+    from starlette.testclient import TestClient
+
+    from tubescout.production import board, grant, schedule
+    from tubescout.web import application
+
+    db = tmp_path / "board"
+    editor = grant("ed", "editor", db)
+    reader = grant("read", "viewer", db)
+    with pytest.raises(PermissionError):
+        board(db, reader, {"title": "x"})
+    data = board(db, editor, dict(title="demo", due="2027-01-01"))
+    assert data["cards"][0]["stage"] == "idea"
+    change = dict(id=1, revision=1, stage="shoot")
+    with TestClient(application(db), base_url="http://localhost") as client:
+        headers = {"Origin": "http://localhost", "Authorization": "Bearer " + editor}
+        assert client.post("/api/board/state", json=change, headers=headers).status_code == 200
+        assert client.post("/api/board/state", json=change, headers=headers).status_code == 409
+    assert schedule(db, tmp_path / "a.ics") == 1
+    grant("ed", "revoke", db)
+    with pytest.raises(PermissionError):
+        board(db, editor)
+
+
+def test_kpi(tmp_path):
+    from tests.test_creator import cohort
+    from tubescout.production import progress
+
+    db = tmp_path / "metric"
+    cohort(db)
+    row = progress(["@demo"], "2025-01", 1000, db)[0]
+    assert row["matched"] == 3 and row["views_delta"] == 606

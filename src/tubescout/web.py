@@ -81,10 +81,11 @@ def application(db=None):
             return PlainTextResponse("Snapshot storage unavailable", 503)
 
     from tubescout.platform_api import platform
+    from tubescout.production import board_routes
 
     lifespan, extra = platform(db, lock)
     return Starlette(
         lifespan=lifespan,
-        routes=[*extra, Route("/", index), Route("/api/{action}", api, methods=["GET", "POST"])],
+        routes=[*board_routes(db), *extra, Route("/", index), Route("/api/{action}", api, methods=["GET", "POST"])],
         middleware=[Middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1"])],
     )

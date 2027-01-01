@@ -1051,3 +1051,64 @@ def library(action: str = typer.Argument("list"), text: str = "", video: str | N
         typer.echo(dumps(memory(action, text, video, model, db)))
     except (ValueError, RuntimeError, OSError) as exc:
         _fail(exc)
+
+
+@app.command()
+def member(user: str, role: str, db: str | None = None):
+    """Issue a board viewer/editor key, rotate by reissuing, or revoke."""
+    from tubescout.production import grant
+
+    try:
+        typer.echo(grant(user, role, db))
+    except ValueError as exc:
+        _fail(exc)
+
+
+@app.command()
+def calendar(ics: str | None = None, client: str | None = None, db: str | None = None):
+    """Export upcoming work. --client explicitly inserts primary Google Calendar events."""
+    from tubescout.production import schedule
+
+    try:
+        typer.echo(schedule(db, ics, client))
+    except Exception as exc:
+        _fail(ValueError(f"Calendar operation failed ({type(exc).__name__})"))
+
+
+@app.command()
+def monthly(targets: list[str], month: str | None = None, goal: int | None = None,
+            pptx: str | None = None, folder: str | None = None, db: str | None = None):
+    """Report sampled KPI deltas. --folder stays running and produces previous-month decks."""
+    from datetime import date, timedelta
+    from pathlib import Path
+    from time import sleep
+
+    from tubescout.production import deck, progress
+
+    try:
+        if folder and (month or pptx or goal):
+            raise ValueError("Use --folder on its own with channel targets")
+        while True:
+            previous = date.today().replace(day=1) - timedelta(days=1)
+            period = month or str(previous)[:7]
+            result = progress(targets, period, goal, db)
+            if not folder:
+                if pptx:
+                    deck(result, pptx)
+                typer.echo(dumps(result))
+                break
+            Path(folder).mkdir(parents=True, exist_ok=True)
+            path = Path(folder) / f"{period}.pptx"
+            if not path.exists():
+                deck(result, path)
+            sleep(3600)
+    except (ValueError, OSError, ImportError) as exc:
+        _fail(exc)
+
+
+@app.command()
+def upgrade(db: str | None = None):
+    """Apply production schema migrations and check database integrity."""
+    from tubescout.production import upgrade as migrate
+
+    typer.echo(dumps(migrate(db)))

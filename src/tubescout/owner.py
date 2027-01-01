@@ -44,7 +44,7 @@ def studio_csv(path):
         return results
 
 
-def authorize(path, monetary=False):
+def authorize(path, monetary=False, calendar_access=False):
     try:
         from google.auth.transport.requests import AuthorizedSession
         from google_auth_oauthlib.flow import InstalledAppFlow
@@ -59,7 +59,9 @@ def authorize(path, monetary=False):
         )
         flow = InstalledAppFlow.from_client_config(
             {"installed": desktop},
-            scopes=[
+            scopes=["https://www.googleapis.com/auth/calendar.events.owned"]
+            if calendar_access
+            else [
                 "https://www.googleapis.com/auth/yt-analytics-monetary.readonly"
                 if monetary
                 else "https://www.googleapis.com/auth/yt-analytics.readonly",
@@ -72,7 +74,7 @@ def authorize(path, monetary=False):
             port=0,
             access_type="online",
             timeout_seconds=180,
-            authorization_prompt_message="Authorize read-only Analytics in your browser.",
+            authorization_prompt_message="Review requested Google permissions in your browser.",
         )
         return AuthorizedSession(credentials)
     except Exception:
