@@ -176,3 +176,29 @@ def test_kpi(tmp_path):
     cohort(db)
     row = progress(["@demo"], "2025-01", 1000, db)[0]
     assert row["matched"] == 3 and row["views_delta"] == 606
+
+
+def test_crew(tmp_path, monkeypatch):
+    from tests.helpers import sample_channel
+    from tubescout import crew
+    from tubescout.library import memory
+    from tubescout.storage import save_snapshot
+
+    db = tmp_path / "db"
+    save_snapshot(sample_channel(), db)
+    memory("preference", "concise", db=db)
+    calls = []
+
+    def model(name, context, task):
+        assert list(context["prior"]) == list(crew.ROLES)[: len(calls)]
+        calls.append(task(context))
+        return "draft <script>"
+
+    monkeypatch.setattr(crew, "local_model", model)
+    data = crew.plan(["@demo"], "AI <script>", db=db, model="fixture")
+    assert len(calls) == 8 and len(data["episodes"]) == 10
+    assert data["preferences"] and memory(db=db)[0]["kind"] == "research"
+    out = tmp_path / "plan.html"
+    crew.render(data, out)
+    assert "<script>" not in out.read_text()
+    assert not crew.plan(["@demo"], "AI", db=db, private=False)["preferences"]

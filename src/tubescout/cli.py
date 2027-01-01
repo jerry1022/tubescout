@@ -1112,3 +1112,19 @@ def upgrade(db: str | None = None):
     from tubescout.production import upgrade as migrate
 
     typer.echo(dumps(migrate(db)))
+
+
+@app.command()
+def crew(targets: list[str], request: str = typer.Option(...), longs: int = 3, shorts: int = 7,
+         model: str | None = None, embedding: str | None = None, html: str | None = None,
+         db: str | None = None):
+    """Plan next week. Optional --model runs eight local roles. Saves private research notes."""
+    from tubescout.crew import plan, render
+
+    try:
+        data = plan(targets, request, longs, shorts, db, model, embedding)
+        if html:
+            render(data, html)
+        typer.echo(dumps(data))
+    except (ValueError, OSError, RuntimeError) as exc:
+        _fail(exc)

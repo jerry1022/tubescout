@@ -301,3 +301,22 @@ uv run tubescout export @mychannel @rival -o report.xlsx
 | agent --refresh --at 00:00 | 常駐執行，每天台灣時間早上八點產生情報。另加 --model 名稱可使用本機 Ollama。 |
 
 未啟用模型時使用範本。昨日結果是按歷史觀測重建的回測。無法從公開資訊斷定推薦原因或區分所有刪除與私人影片。同步、備份、PostgreSQL 公開快照鏡像、Redis 快取和診斷皆需自行啟用。私人分析不加入情報。預設不發送通知。
+
+## 4.0 製作工作室
+
+安裝原始碼時使用 `pip install ".[creative]"` 可啟用影像與文書工具。OCR 另需 Tesseract 及對應語言包。AI 使用已安裝的本機 Ollama 模型或 MCP 用戶端。核心功能不需要模型。
+
+| 指令 | 用途 |
+|---|---|
+| broadcasts @demo @rival --ics live.ics | 直播首播排程、回放增量與可能撞期。未提供長度時暫估一小時。 |
+| story VIDEO_ID --query 剪輯 | 字幕章節、節奏、重複內容與搜尋。加 --model 指定向量模型。 |
+| vision VIDEO_ID --html compare.html | 保存手機尺寸縮圖並比較版本、OCR、焦點和人臉數量。 |
+| ledger @demo --interval 900 | 首日紀錄預測，後續核對七日成效。另需持續收集快照。 |
+| markets --html markets.html | 地區榜單、題材落差和地圖。需官方金鑰或自行提供 CSV。 |
+| business @demo @rival --pdf kit.pdf | 報價與商業資料包。預設單價是假設值。私人收益用 revenue 另行授權。 |
+| library preference --text 偏好短句 | 本機偏好。以 published 記錄已拍過的題材。 |
+| member editor1 editor | 產生看板編輯金鑰，執行 serve 後開啟 /board。viewer 僅查看，revoke 撤銷。 |
+| monthly @demo --folder reports | 常駐產生上月簡報。依快照估算，並非 Studio 完整觀看。 |
+| crew @demo @rival --request 台灣AI工具 --longs 3 --shorts 7 --html plan.html | 下週製作企劃。加入 --model 模型名稱可依序執行八個角色。 |
+
+Chrome 可透過開發人員模式載入 src/tubescout/extension 資料夾。擴充功能只查詢本機 8787 服務。請勿將本機儀表板開放至公網。板卡與研究庫、縮圖及備份可能含個人資料，請妥善保存。

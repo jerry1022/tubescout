@@ -18,6 +18,10 @@ All notable changes to TubeScout are documented in this file.
 - MCP `channel_live` is read-only and does not accept filesystem or database paths
 - Concurrent viewer counts and chat stats are omitted because they are not public through this path
 
+## [4.0.0] - 2027-01-01
+
+- Orchestrate eight creative roles with provenance, local memory and printable production plans
+
 ## [3.9.0] - 2027-01-01
 
 - Build collaborative production boards, calendar export, annual KPIs and recurring slide reports
