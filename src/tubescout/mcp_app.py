@@ -10,6 +10,9 @@ from mcp.types import ToolAnnotations
 from tubescout.formatters import channel_payload, render_weekly_report
 from tubescout.insights import ideas
 from tubescout.service import (
+    channel_live as channel_live_service,
+)
+from tubescout.service import (
     channel_outliers as channel_outliers_service,
 )
 from tubescout.service import (
@@ -200,6 +203,12 @@ def hashtag_videos(
 def playlist_videos(target: str, limit: int = 50) -> dict[str, Any]:
     """Fetch a public YouTube playlist sample with medians, outliers, runtime, and sequence insight."""
     return playlist_videos_service(target, limit=limit).to_dict()
+
+
+@mcp.tool(annotations=READ_ONLY)
+def channel_live(target: str, limit: int = 12, tz: str = "UTC") -> dict[str, Any]:
+    """Fetch a channel's public live streams and premieres with status, medians, and schedule ranks."""
+    return channel_live_service(target, limit=limit, tz=tz).to_dict()
 
 
 @mcp.tool(annotations=READ_ONLY)

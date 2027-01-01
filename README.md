@@ -12,7 +12,7 @@ TubeScout is a Python CLI and MCP server. It reads **public** channel and video 
 - Separates **Shorts** from **long-form** and reports medians for each
 - Ranks **Outlier Scores** (`views / median for that content type`, e.g. `3.4x`)
 - Weekly Markdown reviews in English or Traditional Chinese (`zh-TW`)
-- Video details, batch lookup, canonical URL resolve, transcripts, comments, YouTube autocomplete, public hashtag feeds, and public playlist analytics
+- Video details, batch lookup, canonical URL resolve, transcripts, comments, YouTube autocomplete, public hashtag feeds, public playlist analytics, and public live stream / premiere analytics
 - Viewer-question extraction from public comments in English and Chinese
 - Optional bring-your-own `YOUTUBE_API_KEY` for faster batch stats; never required
 
@@ -68,6 +68,10 @@ uvx --from git+https://github.com/jerry1022/tubescout.git tubescout hashtag aiÂè
 # Public playlist analytics: order, Shorts vs long-form, medians, outliers, runtime, sequence insight
 uvx --from git+https://github.com/jerry1022/tubescout.git tubescout playlist "https://www.youtube.com/playlist?list=PLdemoPlaylist01" --limit 50
 uvx --from git+https://github.com/jerry1022/tubescout.git tubescout playlist PLdemoPlaylist01 --json --lang zh-TW
+
+# Public live streams and premieres: upcoming / live now / past live, medians, outliers, weekday and hour
+uvx --from git+https://github.com/jerry1022/tubescout.git tubescout live @handle --limit 12 --tz UTC
+uvx --from git+https://github.com/jerry1022/tubescout.git tubescout live @handle --markdown --lang zh-TW --tz Asia/Taipei
 ```
 
 Most commands accept `--json` or `--markdown` so humans and scripts can share the same data. `report` defaults to Markdown; pass `--json` for structured output. `transcript` uses `--format text|timestamps|json`.
@@ -102,6 +106,7 @@ The server uses stdio and exposes:
 | `search_suggest` | YouTube autocomplete keyword suggestions |
 | `hashtag_videos` | Public hashtag feed sample with Shorts split, outliers, and co-hashtags |
 | `playlist_videos` | Public playlist sample with order, medians, outliers, runtime, and sequence insight |
+| `channel_live` | Public channel live streams and premieres: status, views, medians, outliers, and weekday/hour ranks |
 
 Read-only tools are annotated `readOnlyHint` and `idempotentHint`. `snapshot_channel` writes only to the configured local SQLite file (`TUBESCOUT_DB` or `~/.tubescout/tubescout.db`). MCP tools do not accept a `db_path` argument.
 
@@ -172,6 +177,7 @@ TubeScout only sees **public** metadata.
 - Autocomplete suggestions come from YouTube's public suggest endpoint and can vary by language, region, and time.
 - Hashtag feeds (`/hashtag/<tag>`) are YouTube's **public, partial, ranking-ordered sample**. They are not a complete catalog of every video that used the tag, and they are not private analytics.
 - Playlist analytics read **public** playlist pages only. Private or unlisted playlists cannot be opened. Hidden or missing view counts stay blank. Sequence notes (which positions have more views, whether later items have lower median views) are public-data estimates, not YouTube Studio retention, traffic sources, or playlist CTR.
+- Live stream and premiere analytics read the channel's **public** `/streams` tab. Each item is classified as upcoming, live now, past live, or unknown from public `live_status` / `was_live` / `release_timestamp` fields. Concurrent viewer counts, live chat, Super Chat, and YouTube Studio live metrics are **not** public through this path and are never invented.
 - TubeScout is not affiliated with YouTube or Google.
 
 ## Development

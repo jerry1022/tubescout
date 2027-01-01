@@ -5,7 +5,9 @@ from __future__ import annotations
 from typing import Any
 
 from tubescout.analytics import (
+    LIVE_SAMPLE_NOTE,
     apply_search_outliers,
+    enrich_channel_live,
     enrich_channel_stats,
     numeric_median,
     playlist_sequence_insight,
@@ -13,10 +15,12 @@ from tubescout.analytics import (
     top_co_hashtags,
 )
 from tubescout.models import (
+    ChannelLiveResult,
     ChannelStats,
     CommentsResult,
     HashtagCount,
     HashtagFeedResult,
+    LiveStreamItem,
     PlaylistResult,
     PlaylistVideo,
     ResolveResult,
@@ -367,6 +371,73 @@ class FakeEngine:
                 "Sequence notes are public-data estimates, not retention or traffic-source data."
             ),
         )
+
+    def fetch_channel_live(self, target: str, *, limit: int = 12, tz: str = "UTC") -> ChannelLiveResult:
+        from tubescout.validate import channel_streams_url, validate_channel_target, validate_timezone
+
+        parsed = validate_channel_target(target)
+        tz_name = validate_timezone(tz)
+        streams = [
+            LiveStreamItem(
+                video_id="livepast001",
+                title="Friday stream A",
+                url="https://www.youtube.com/watch?v=livepast001",
+                status="past_live",
+                live_status="was_live",
+                was_live=True,
+                view_count=4000,
+                duration_seconds=3600,
+                upload_date="2026-12-11",
+                timestamp=1_797_019_200,
+                published_at="2026-12-11T20:00:00+00:00",
+            ),
+            LiveStreamItem(
+                video_id="livepast002",
+                title="Friday stream B",
+                url="https://www.youtube.com/watch?v=livepast002",
+                status="past_live",
+                live_status="was_live",
+                was_live=True,
+                view_count=2000,
+                duration_seconds=1800,
+                upload_date="2026-12-04",
+                timestamp=1_796_414_400,
+                published_at="2026-12-04T20:00:00+00:00",
+            ),
+            LiveStreamItem(
+                video_id="livenow0001",
+                title="Live right now",
+                url="https://www.youtube.com/watch?v=livenow0001",
+                status="live_now",
+                live_status="is_live",
+                is_live=True,
+                view_count=150,
+                duration_seconds=None,
+                upload_date="2026-12-20",
+            ),
+            LiveStreamItem(
+                video_id="livesoon001",
+                title="Upcoming premiere",
+                url="https://www.youtube.com/watch?v=livesoon001",
+                status="upcoming",
+                live_status="is_upcoming",
+                view_count=None,
+                release_timestamp=1_893_456_000,
+                scheduled_at="2030-01-01T00:00:00+00:00",
+            ),
+        ][:limit]
+        result = ChannelLiveResult(
+            channel_id="UCabcdefghijklmnopqrstuv",
+            title="Demo Channel",
+            handle=parsed.handle or "@demo",
+            url=parsed.canonical_url,
+            streams_url=channel_streams_url(parsed),
+            tz=tz_name,
+            available=True,
+            note=LIVE_SAMPLE_NOTE,
+            streams=streams,
+        )
+        return enrich_channel_live(result, regular_upload_median_views=1500.0)
 
 
 class FakeYDL:

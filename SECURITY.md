@@ -25,7 +25,8 @@ TubeScout is a local CLI and stdio MCP server for **public** YouTube metadata.
 - Autocomplete requests are pinned to `https://suggestqueries.google.com/` with URL-encoded query parameters and a short timeout.
 - `yt-dlp` is used through the Python library API (`YoutubeDL`). TubeScout does not shell out to the `yt-dlp` binary.
 - SQLite access uses parameterized queries only. The default database directory and file are created with restrictive POSIX permissions (`0700` / `0600`).
-- MCP `snapshot_channel` and `weekly_report` cannot open arbitrary SQLite paths. They use `TUBESCOUT_DB` or `~/.tubescout/tubescout.db`. The local CLI still accepts `--db`. MCP `playlist_videos` is read-only and does not accept filesystem or database paths.
+- MCP `snapshot_channel` and `weekly_report` cannot open arbitrary SQLite paths. They use `TUBESCOUT_DB` or `~/.tubescout/tubescout.db`. The local CLI still accepts `--db`. MCP `playlist_videos` and `channel_live` are read-only and do not accept filesystem or database paths.
+- Live stream lookup accepts only the existing channel allowlist, then fetches the canonical channel `/streams` tab. Timezone values must be IANA names.
 - Optional `YOUTUBE_API_KEY` is read from the environment, used only for `https://www.googleapis.com/youtube/v3/` requests, and is never written to SQLite or command output.
 - The MCP server speaks stdio. It does not open a network listener.
 
