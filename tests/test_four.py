@@ -36,3 +36,19 @@ def test_story(monkeypatch):
     data = story(["a", "b"], "音效")
     assert len(data["matches"]) == 2 and data["matches"][0]["start"] == 55
     assert data["videos"]["a"]["chapters"][0]["repeated"] == 1
+
+
+def test_vision(tmp_path, monkeypatch):
+    import io
+
+    from PIL import Image
+
+    from tubescout import vision
+
+    out = tmp_path / "out.html"
+    for i in ["blue", "blue", "red"]:
+        stream = io.BytesIO()
+        Image.new("RGB", (640, 360), i).save(stream, "PNG")
+        monkeypatch.setattr(vision, "fetch_https_bytes", lambda *args, stream=stream, **kw: stream.getvalue())
+        data = vision.vision("short000001", tmp_path / "db", html=out if i == "red" else None)
+    assert data["versions"] == 2 and out.read_text().count("<img") == 2

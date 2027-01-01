@@ -961,3 +961,15 @@ def story(videos: list[str], query: str = "", model: str | None = None):
         typer.echo(dumps(analyze(videos, query, model)))
     except (ValueError, RuntimeError, OSError) as exc:
         _fail(exc)
+
+
+@app.command()
+def vision(video: str, db: str | None = None, lang: str = "eng", html: str | None = None,
+           channel: list[str] | None = None, detector: str | None = None, labels: str | None = None):
+    """Save a local thumbnail preview and compare previous versions and similar designs."""
+    from tubescout.vision import vision as inspect
+
+    try:
+        typer.echo(dumps(inspect(video, db, lang, html, channel, detector, labels)))
+    except (ValueError, OSError, RuntimeError) as exc:
+        _fail(exc)

@@ -369,3 +369,5 @@ With 20 or more matched observations, breakout_share_pct reports the share of ob
 Run tubescout broadcasts @demo @rival --ics live.ics for public stream and premiere comparisons. Missing durations use a one-hour scheduling assumption. Run separately with --interval 300 --notify telegram to monitor transitions. Notifications are opt-in.
 
 Use tubescout story VIDEO_ID VIDEO_ID --query audio for timestamped chapter search. Local fallback uses title terms and aliases. Set --model to a locally installed Ollama embedding model for semantic search. Opening cues and text density are proxies. MCP story_editor evaluates captions using your connected model.
+
+The vision VIDEO_ID --html compare.html command explicitly stores 320px previews in SQLite. Repeat to see changes. Add --channel @demo to restrict similarity to sampled same-format hits in the local preview library. Install .[creative] and system Tesseract with language packs for OCR (--lang chi_tra+eng), Haar object and face counts, edge centroid and optional trusted OpenCV detector with class labels. Detections are approximate.
