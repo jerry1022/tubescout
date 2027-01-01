@@ -18,6 +18,10 @@ All notable changes to TubeScout are documented in this file.
 - MCP `channel_live` is read-only and does not accept filesystem or database paths
 - Concurrent viewer counts and chat stats are omitted because they are not public through this path
 
+## [3.8.0] - 2027-01-01
+
+- Store sourced research, preferences and published topics with local vector search
+
 ## [3.7.0] - 2027-01-01
 
 - Ship a local-first Chrome companion with saved ideas and two-video comparisons

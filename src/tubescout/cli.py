@@ -1039,3 +1039,15 @@ def revenue(client: str, start: str, end: str):
             typer.echo(dumps(report(session, start, end)))
     except (ValueError, OSError) as exc:
         _fail(exc)
+
+
+@app.command()
+def library(action: str = "list", text: str = "", video: str | None = None, model: str | None = None,
+            db: str | None = None):
+    """Save ideas, preferences, published topics and research, or search across saved notes."""
+    from tubescout.library import memory
+
+    try:
+        typer.echo(dumps(memory(action, text, video, model, db)))
+    except (ValueError, RuntimeError, OSError) as exc:
+        _fail(exc)

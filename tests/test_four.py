@@ -130,3 +130,14 @@ def test_companion(tmp_path):
         r = client.get("/api/v1/companion?video=short000001").json()
         assert r["outlier"] == 3.4 and "curve" not in r
         assert client.get("/api/v1/companion?video=unknown0001").json()["missing"]
+
+
+def test_memory(tmp_path):
+    from tubescout.library import memory, personalize
+
+    db = tmp_path / "notes"
+    memory("published", "photo", "short000001", db=db)
+    memory("preference", "quick", db=db)
+    assert memory("search", "照片", db=db)[0]["source"].endswith("short000001")
+    p = personalize(["photo", "other"], db)
+    assert p["topics"] == ["other"] and p["preferences"][0]["body"] == "quick"
