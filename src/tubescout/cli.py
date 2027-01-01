@@ -1010,3 +1010,32 @@ def markets(region: list[str] | None = None, source: str | None = None, trends: 
         typer.echo(dumps(market(db, region, source, trends, model, html)))
     except (ValueError, KeyError, RuntimeError, OSError) as exc:
         _fail(exc)
+
+
+@app.command()
+def business(targets: list[str], rpm_low: float = 1, rpm_high: float = 5, cpm: float = 20,
+             cost: float = 0, online: bool = False, pdf: str | None = None, db: str | None = None):
+    """Compare public commercial scenarios in USD and export a media kit."""
+    from tubescout.business import business as analyze
+    from tubescout.business import kit
+
+    try:
+        data = analyze(targets, rpm_low, rpm_high, cpm, cost, online, db)
+        if pdf:
+            kit(data, pdf)
+        typer.echo(dumps(data))
+    except (ValueError, OSError, ImportError, RuntimeError) as exc:
+        _fail(exc)
+
+
+@app.command()
+def revenue(client: str, start: str, end: str):
+    """Private owner-only estimated revenue by day. Requires separate monetary consent."""
+    from tubescout.business import revenue as report
+    from tubescout.owner import authorize
+
+    try:
+        with authorize(client, monetary=True) as session:
+            typer.echo(dumps(report(session, start, end)))
+    except (ValueError, OSError) as exc:
+        _fail(exc)

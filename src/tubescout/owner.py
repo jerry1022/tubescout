@@ -44,7 +44,7 @@ def studio_csv(path):
         return results
 
 
-def authorize(path):
+def authorize(path, monetary=False):
     try:
         from google.auth.transport.requests import AuthorizedSession
         from google_auth_oauthlib.flow import InstalledAppFlow
@@ -60,7 +60,9 @@ def authorize(path):
         flow = InstalledAppFlow.from_client_config(
             {"installed": desktop},
             scopes=[
-                "https://www.googleapis.com/auth/yt-analytics.readonly",
+                "https://www.googleapis.com/auth/yt-analytics-monetary.readonly"
+                if monetary
+                else "https://www.googleapis.com/auth/yt-analytics.readonly",
                 "https://www.googleapis.com/auth/youtube.readonly",
             ],
             autogenerate_code_verifier=True,

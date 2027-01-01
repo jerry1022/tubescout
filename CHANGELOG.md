@@ -18,6 +18,10 @@ All notable changes to TubeScout are documented in this file.
 - MCP `channel_live` is read-only and does not accept filesystem or database paths
 - Concurrent viewer counts and chat stats are omitted because they are not public through this path
 
+## [3.6.0] - 2027-01-01
+
+- Create commercial scenarios, sponsor graphs, PDF kits and separate owner revenue reports
+
 ## [3.5.0] - 2027-01-01
 
 - Map regional charts, local translations, first sightings and Trends CSV data

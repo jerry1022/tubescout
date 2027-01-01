@@ -91,3 +91,25 @@ def test_market(tmp_path):
     result = market(tmp_path / "db", ["TW", "US"], source, trends, html=out)
     assert result["topics"][0]["lag_days"] == 3 and result["trends"]["AI"]["change"] == 10
     assert "AI </script>" not in out.read_text()
+
+
+def test_business(tmp_path):
+    from types import SimpleNamespace
+
+    from tests.helpers import sample_channel
+    from tubescout.business import business, revenue
+    from tubescout.storage import save_snapshot
+
+    db = tmp_path / "d"
+    for i in (1, 2):
+        save_snapshot(sample_channel(i), db)
+    rows = business(["@demo", "@rival"], db=db)["formats"]
+    assert rows[0]["suggested_usd"] == 40 and len(rows) == 4
+
+    def get(url, params, **kwargs):
+        assert params["ids"] == "channel==MINE"
+        return SimpleNamespace(
+            status_code=200, json=lambda: dict(columnHeaders=[dict(name="estimatedRevenue")], rows=[[5]])
+        )
+
+    assert revenue(SimpleNamespace(get=get), "2025-01-01", "2025-01-02")["estimated_usd"] == 5
