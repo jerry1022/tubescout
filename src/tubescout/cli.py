@@ -930,3 +930,23 @@ def agent(at: str | None = None, idea: str = "", refresh: bool = False, online: 
             typer.echo(f"Brief failed ({type(exc).__name__}). Retrying next scheduled day.", err=True)
         if not at:
             break
+
+
+@app.command()
+def broadcasts(targets: list[str], db: str | None = None, tz: str = "UTC", ics: str | None = None,
+               notify: str | None = None, interval: int = typer.Option(0, min=0)):
+    """Compare live schedules and track replays. Optional --interval in seconds."""
+    from time import sleep
+
+    from tubescout.broadcast import broadcast
+
+    if interval and ics:
+        _fail(ValueError("Use a one-shot run to export a calendar"))
+    try:
+        while True:
+            typer.echo(dumps(broadcast(targets, db, tz, ics, notify)))
+            if not interval:
+                break
+            sleep(max(60, interval))
+    except (ValueError, OSError, RuntimeError) as exc:
+        _fail(exc)

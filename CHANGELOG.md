@@ -2,7 +2,7 @@
 
 All notable changes to TubeScout are documented in this file.
 
-## [Unreleased]
+### Integrated public live analytics
 
 ### Added
 
@@ -17,6 +17,10 @@ All notable changes to TubeScout are documented in this file.
 - `--tz` / MCP `tz` accepts only IANA timezone names
 - MCP `channel_live` is read-only and does not accept filesystem or database paths
 - Concurrent viewer counts and chat stats are omitted because they are not public through this path
+
+## [3.1.0] - 2027-01-01
+
+- Track public live schedules, possible clashes, alerts and replay growth
 
 ## [3.0.0] - 2026-12-31
 
