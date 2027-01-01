@@ -27,6 +27,7 @@ def test_cli_help() -> None:
         "suggest",
         "hashtag",
         "playlist",
+        "live",
     ):
         assert command in result.stdout
 

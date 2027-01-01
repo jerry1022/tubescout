@@ -15,6 +15,7 @@ TranscriptFormat = Literal["text", "timestamps", "json"]
 CommentSort = Literal["top", "new"]
 HashtagSort = Literal["recent", "views", "outlier"]
 PlaylistTrend = Literal["declining", "rising", "flat", "insufficient"]
+LiveStreamStatus = Literal["upcoming", "live_now", "past_live", "unknown"]
 
 
 @dataclass
@@ -351,4 +352,100 @@ class PlaylistResult:
             "sequence_insight": self.sequence_insight.to_dict(),
             "note": self.note,
             "videos": [item.to_dict() for item in self.videos],
+        }
+
+
+@dataclass
+class LiveStreamItem:
+    video_id: str
+    title: str
+    url: str
+    status: LiveStreamStatus = "unknown"
+    live_status: str | None = None
+    was_live: bool | None = None
+    is_live: bool | None = None
+    view_count: int | None = None
+    like_count: int | None = None
+    comment_count: int | None = None
+    duration_seconds: int | None = None
+    upload_date: str | None = None
+    timestamp: int | None = None
+    release_timestamp: int | None = None
+    scheduled_at: str | None = None
+    published_at: str | None = None
+    channel_id: str | None = None
+    channel_title: str | None = None
+    outlier_score: float | None = None
+
+    def to_dict(self) -> dict[str, Any]:
+        payload = asdict(self)
+        payload["id"] = self.video_id
+        payload["views"] = self.view_count
+        payload["duration"] = self.duration_seconds
+        return payload
+
+
+@dataclass
+class LiveScheduleBucket:
+    key: int
+    count: int
+    median_views: float | None = None
+    name: str | None = None
+
+    def to_dict(self) -> dict[str, Any]:
+        payload = asdict(self)
+        if self.name is None:
+            payload.pop("name", None)
+        return payload
+
+
+@dataclass
+class ChannelLiveResult:
+    channel_id: str | None
+    title: str
+    handle: str | None
+    url: str
+    streams_url: str
+    tz: str
+    available: bool
+    note: str | None
+    streams: list[LiveStreamItem] = field(default_factory=list)
+    sampled_count: int = 0
+    upcoming_count: int = 0
+    live_now_count: int = 0
+    past_live_count: int = 0
+    unknown_count: int = 0
+    past_live_median_views: float | None = None
+    regular_upload_median_views: float | None = None
+    past_vs_regular_ratio: float | None = None
+    best_weekday: LiveScheduleBucket | None = None
+    best_hour: LiveScheduleBucket | None = None
+    weekdays: list[LiveScheduleBucket] = field(default_factory=list)
+    hours: list[LiveScheduleBucket] = field(default_factory=list)
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "channel_id": self.channel_id,
+            "title": self.title,
+            "handle": self.handle,
+            "url": self.url,
+            "streams_url": self.streams_url,
+            "tz": self.tz,
+            "available": self.available,
+            "note": self.note,
+            "summary": {
+                "sampled_count": self.sampled_count,
+                "upcoming_count": self.upcoming_count,
+                "live_now_count": self.live_now_count,
+                "past_live_count": self.past_live_count,
+                "unknown_count": self.unknown_count,
+                "past_live_median_views": self.past_live_median_views,
+                "regular_upload_median_views": self.regular_upload_median_views,
+                "past_vs_regular_ratio": self.past_vs_regular_ratio,
+                "best_weekday": self.best_weekday.to_dict() if self.best_weekday else None,
+                "best_hour": self.best_hour.to_dict() if self.best_hour else None,
+            },
+            "weekdays": [item.to_dict() for item in self.weekdays],
+            "hours": [item.to_dict() for item in self.hours],
+            "streams": [item.to_dict() for item in self.streams],
         }

@@ -11,6 +11,7 @@ from tubescout.formatters import channel_payload
 from tubescout.i18n import normalize_lang
 from tubescout.insights import growth
 from tubescout.models import (
+    ChannelLiveResult,
     ChannelStats,
     CommentsResult,
     HashtagFeedResult,
@@ -202,3 +203,11 @@ def hashtag_videos(
 
 def playlist_videos(target: str, *, limit: int = 50) -> PlaylistResult:
     return get_engine().fetch_playlist(target, limit=limit)
+
+
+def channel_live(target: str, *, limit: int = 12, tz: str = "UTC") -> ChannelLiveResult:
+    from tubescout.validate import validate_channel_target, validate_timezone
+
+    validate_channel_target(target)
+    tz_name = validate_timezone(tz)
+    return get_engine().fetch_channel_live(target, limit=limit, tz=tz_name)

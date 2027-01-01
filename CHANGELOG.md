@@ -2,6 +2,22 @@
 
 All notable changes to TubeScout are documented in this file.
 
+## [Unreleased]
+
+### Added
+
+- CLI command: `live` for public channel live stream and premiere analytics (`--limit` default 12, max 50, `--tz` default UTC, `--json` / `--markdown`, `--lang en|zh-TW`)
+- FastMCP tool: `channel_live` with the same public sample; annotated `readOnlyHint` and `idempotentHint`
+- Classifies each public `/streams` item as upcoming, live now, past live, or unknown from `live_status` / `was_live` / `release_timestamp`
+- Reports views, duration, scheduled or published time, past-stream median views versus regular uploads when the videos tab is available, Outlier Scores against the past-stream median, and best weekday/hour in the requested timezone
+
+### Security
+
+- Live lookup reuses the existing channel allowlist for `@handles`, UC IDs, and HTTPS YouTube channel URLs; video IDs and other hosts are rejected before in-process `yt-dlp` extraction
+- `--tz` / MCP `tz` accepts only IANA timezone names
+- MCP `channel_live` is read-only and does not accept filesystem or database paths
+- Concurrent viewer counts and chat stats are omitted because they are not public through this path
+
 ## [3.0.0] - 2026-12-31
 
 - Deliver a daily creator agent, printable brief, MCP guidance and optional local generation

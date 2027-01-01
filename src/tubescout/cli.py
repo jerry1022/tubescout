@@ -20,6 +20,8 @@ from tubescout.formatters import (
     render_compare_text,
     render_hashtag_markdown,
     render_hashtag_text,
+    render_live_markdown,
+    render_live_text,
     render_playlist_markdown,
     render_playlist_text,
     render_resolve_markdown,
@@ -38,6 +40,7 @@ from tubescout.formatters import (
 from tubescout.i18n import normalize_lang
 from tubescout.insights import ideas
 from tubescout.service import (
+    channel_live,
     channel_outliers,
     channel_stats,
     compare_channels,
@@ -424,6 +427,30 @@ def playlist(
             typer.echo(render_playlist_markdown(result, lang=report_lang), nl=False)
         else:
             typer.echo(render_playlist_text(result), nl=False)
+    except (ValidationError, EngineError, ValueError) as exc:
+        _fail(exc)
+
+
+@app.command()
+def live(
+    target: str = typer.Argument(..., help="Channel @handle, UC ID, or YouTube URL."),
+    limit: int = typer.Option(12, "--limit", min=1, max=50, help="Public streams and premieres to sample."),
+    tz: str = typer.Option("UTC", "--tz", help="IANA timezone for weekday/hour rankings, e.g. Asia/Taipei."),
+    json_output: bool = typer.Option(False, "--json"),
+    markdown: bool = typer.Option(False, "--markdown"),
+    lang: str = typer.Option("en", "--lang", help="Markdown language: en or zh-TW."),
+) -> None:
+    """Fetch a channel's public live streams and premieres."""
+    try:
+        mode = _output_mode(json_output, markdown)
+        report_lang = normalize_lang(lang)
+        result = channel_live(target, limit=limit, tz=tz)
+        if mode == "json":
+            typer.echo(dumps(result.to_dict()))
+        elif mode == "markdown":
+            typer.echo(render_live_markdown(result, lang=report_lang), nl=False)
+        else:
+            typer.echo(render_live_text(result), nl=False)
     except (ValidationError, EngineError, ValueError) as exc:
         _fail(exc)
 

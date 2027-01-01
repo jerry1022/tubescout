@@ -11,9 +11,11 @@ from tubescout.captions import format_timestamp
 from tubescout.i18n import translate
 from tubescout.insights import growth
 from tubescout.models import (
+    ChannelLiveResult,
     ChannelStats,
     CommentsResult,
     HashtagFeedResult,
+    LiveStreamItem,
     PlaylistResult,
     ResolveResult,
     SnapshotResult,
@@ -580,6 +582,72 @@ def render_playlist_markdown(result: PlaylistResult, lang: str = "en") -> str:
     return "\n".join(lines)
 
 
+def render_live_text(result: ChannelLiveResult) -> str:
+    lines = [
+        f"{result.title} ({result.handle or result.channel_id or 'unknown'})",
+        f"URL: {result.url}",
+        f"Streams tab: {result.streams_url}",
+        f"Timezone: {result.tz}",
+        (
+            f"Sampled: {result.sampled_count} | Upcoming: {result.upcoming_count} | "
+            f"Live now: {result.live_now_count} | Past live: {result.past_live_count} | "
+            f"Unknown: {result.unknown_count}"
+        ),
+        (
+            f"Past-stream median views: {format_number(result.past_live_median_views)} | "
+            f"Regular-upload median views: {format_number(result.regular_upload_median_views)} | "
+            f"Ratio: {format_number(result.past_vs_regular_ratio)}"
+        ),
+        f"Best weekday: {_live_bucket_text(result.best_weekday, weekday=True)}",
+        f"Best hour: {_live_bucket_text(result.best_hour, weekday=False)}",
+        "",
+    ]
+    if not result.available:
+        lines.append("The public streams tab was unavailable.")
+    elif not result.streams:
+        lines.append("The public streams tab returned no live streams or premieres.")
+    else:
+        lines.append(_live_stream_table(result.streams))
+    if result.note:
+        lines.extend(["", result.note])
+    return "\n".join(lines).rstrip() + "\n"
+
+
+def render_live_markdown(result: ChannelLiveResult, lang: str = "en") -> str:
+    t = lambda key: translate(lang, key)  # noqa: E731
+    lines = [
+        f"# {t('live_title')}: {result.title}",
+        "",
+        f"- {t('handle')}: {result.handle or '—'}",
+        f"- {t('url')}: {result.url}",
+        f"- {t('streams_url')}: {result.streams_url}",
+        f"- {t('timezone')}: {result.tz}",
+        f"- {t('sampled_count')}: {result.sampled_count}",
+        (
+            f"- {t('upcoming')}: {result.upcoming_count} | "
+            f"{t('live_now')}: {result.live_now_count} | "
+            f"{t('past_live')}: {result.past_live_count} | "
+            f"{t('unknown_status')}: {result.unknown_count}"
+        ),
+        f"- {t('past_live_median')}: {format_number(result.past_live_median_views)}",
+        f"- {t('regular_upload_median')}: {format_number(result.regular_upload_median_views)}",
+        f"- {t('past_vs_regular')}: {format_number(result.past_vs_regular_ratio)}",
+        f"- {t('best_weekday')}: {_live_bucket_text(result.best_weekday, weekday=True, lang=lang)}",
+        f"- {t('best_hour')}: {_live_bucket_text(result.best_hour, weekday=False, lang=lang)}",
+        "",
+    ]
+    if not result.available:
+        lines.extend([t("live_unavailable"), ""])
+    elif not result.streams:
+        lines.extend([t("live_empty"), ""])
+    else:
+        lines.extend([_live_markdown_table(result.streams, lang), ""])
+    if result.best_weekday is None and result.best_hour is None:
+        lines.extend([t("insufficient_schedule"), ""])
+    lines.extend([t("live_sample"), ""])
+    return "\n".join(lines)
+
+
 def render_suggest_markdown(result: SuggestResult) -> str:
     lines = [f"# YouTube suggestions: {result.query}", ""]
     if result.lang:
@@ -819,6 +887,83 @@ def _top_outlier_label(channel: ChannelStats) -> str:
         return "—"
     video = outliers[0]
     return f"{video.title} ({format_outlier(video.outlier_score)})"
+
+
+def _live_status_label(status: str, lang: str = "en") -> str:
+    key = {
+        "upcoming": "upcoming",
+        "live_now": "live_now",
+        "past_live": "past_live",
+        "unknown": "unknown_status",
+    }.get(status, "unknown_status")
+    return translate(lang, key)
+
+
+def _live_bucket_text(bucket: Any, *, weekday: bool, lang: str = "en") -> str:
+    if bucket is None:
+        return "—"
+    if weekday:
+        label = translate(lang, f"weekday_{bucket.key}")
+    else:
+        label = f"{int(bucket.key):02d}:00"
+    return (
+        f"{label} · {format_number(bucket.median_views)} views · n={bucket.count}"
+        if lang == "en"
+        else f"{label} · {format_number(bucket.median_views)} · n={bucket.count}"
+    )
+
+
+def _live_when(item: LiveStreamItem) -> str:
+    if item.status == "upcoming":
+        return item.scheduled_at or item.published_at or item.upload_date or "—"
+    return item.published_at or item.scheduled_at or item.upload_date or "—"
+
+
+def _live_stream_table(streams: list[LiveStreamItem]) -> str:
+    header = ["Status", "Title", "Views", "Duration", "When", "Outlier", "URL"]
+    rows = [
+        [
+            item.status,
+            item.title,
+            format_number(item.view_count),
+            format_duration(item.duration_seconds),
+            _live_when(item),
+            format_outlier(item.outlier_score),
+            item.url,
+        ]
+        for item in streams
+    ]
+    if not rows:
+        return "(none)"
+    return _plain_table(header, rows)
+
+
+def _live_markdown_table(streams: list[LiveStreamItem], lang: str) -> str:
+    t = lambda key: translate(lang, key)  # noqa: E731
+    header = [
+        t("status"),
+        t("title"),
+        t("views"),
+        t("duration"),
+        t("published"),
+        t("outlier_score"),
+        t("url"),
+    ]
+    rows = [
+        [
+            _live_status_label(item.status, lang),
+            item.title.replace("|", "\\|"),
+            format_number(item.view_count),
+            format_duration(item.duration_seconds),
+            _live_when(item),
+            format_outlier(item.outlier_score),
+            item.url,
+        ]
+        for item in streams
+    ]
+    if not rows:
+        return "_None_"
+    return _markdown_table(header, rows)
 
 
 def _plain_table(header: list[str], rows: list[list[str]]) -> str:

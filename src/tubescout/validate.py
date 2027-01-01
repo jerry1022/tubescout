@@ -6,6 +6,7 @@ import re
 from dataclasses import dataclass
 from typing import Literal
 from urllib.parse import parse_qs, quote, unquote, urlparse
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 HANDLE_RE = re.compile(r"^@[A-Za-z0-9._-]{3,30}$")
 CHANNEL_ID_RE = re.compile(r"^UC[A-Za-z0-9_-]{22}$")
@@ -21,6 +22,8 @@ SUGGEST_QUERY_MIN = 1
 HASHTAG_MAX = 100
 HASHTAG_FEED_HOST = "www.youtube.com"
 PLAYLIST_CANONICAL_HOST = "www.youtube.com"
+TIMEZONE_MAX = 64
+TIMEZONE_RE = re.compile(r"^[A-Za-z0-9_+\-/]+$")
 
 ALLOWED_HOSTS = frozenset(
     {
@@ -470,3 +473,47 @@ def channel_browse_url(target: YoutubeTarget) -> str:
     if target.kind == "video":
         raise ValidationError("A video URL must be resolved to a channel before browsing.")
     return target.canonical_url
+
+
+def validate_channel_target(value: str) -> YoutubeTarget:
+    """Accept a channel handle, UC ID, or channel URL. Video targets are rejected."""
+    parsed = validate_youtube_target(value)
+    if parsed.kind == "video":
+        raise ValidationError(
+            "Live analytics require a channel @handle, UC channel ID, or channel URL."
+        )
+    return parsed
+
+
+def channel_streams_url(target: YoutubeTarget) -> str:
+    """Build the only public /streams tab URL TubeScout will hand to yt-dlp."""
+    browse = channel_browse_url(target).rstrip("/")
+    streams_url = f"{browse}/streams"
+    parsed = validate_youtube_target(streams_url)
+    if parsed.kind == "video":
+        raise ValidationError("Streams tab URL must resolve to a channel.")
+    return streams_url
+
+
+def validate_timezone(value: str | None) -> str:
+    """Accept an IANA timezone name. Defaults to UTC."""
+    if value is None or value == "":
+        return "UTC"
+    if not isinstance(value, str):
+        raise ValidationError("tz must be an IANA timezone such as UTC or Asia/Taipei.")
+    cleaned = value.strip()
+    if not cleaned:
+        return "UTC"
+    if len(cleaned) > TIMEZONE_MAX:
+        raise ValidationError(f"tz must be at most {TIMEZONE_MAX} characters.")
+    if "\x00" in cleaned or any(ord(ch) < 32 for ch in cleaned):
+        raise ValidationError("tz contains invalid control characters.")
+    if cleaned.startswith("/") or ".." in cleaned or "\\" in cleaned:
+        raise ValidationError("tz must be an IANA timezone such as UTC or Asia/Taipei.")
+    if not TIMEZONE_RE.fullmatch(cleaned):
+        raise ValidationError("tz must be an IANA timezone such as UTC or Asia/Taipei.")
+    try:
+        ZoneInfo(cleaned)
+    except (ZoneInfoNotFoundError, KeyError, ValueError) as exc:
+        raise ValidationError("tz must be an IANA timezone such as UTC or Asia/Taipei.") from exc
+    return cleaned

@@ -15,8 +15,11 @@ from typing import Any
 import yt_dlp
 
 from tubescout.analytics import (
+    LIVE_SAMPLE_NOTE,
     apply_search_outliers,
     classify_content_type,
+    classify_live_status,
+    enrich_channel_live,
     enrich_channel_stats,
     numeric_median,
     playlist_sequence_insight,
@@ -30,9 +33,11 @@ from tubescout.captions import (
     segments_to_text,
 )
 from tubescout.models import (
+    ChannelLiveResult,
     ChannelStats,
     CommentsResult,
     HashtagFeedResult,
+    LiveStreamItem,
     PlaylistResult,
     PlaylistVideo,
     ResolveResult,
@@ -48,11 +53,14 @@ from tubescout.suggest import SuggestParseError, parse_suggest_payload
 from tubescout.validate import (
     CHANNEL_ID_RE,
     SUGGEST_HOST,
+    VIDEO_ID_RE,
     ValidationError,
     YoutubeTarget,
     channel_browse_url,
+    channel_streams_url,
     hashtag_feed_url,
     validate_caption_url,
+    validate_channel_target,
     validate_hashtag,
     validate_hashtag_feed_url,
     validate_playlist_target,
@@ -61,6 +69,7 @@ from tubescout.validate import (
     validate_search_query,
     validate_suggest_query,
     validate_suggest_url,
+    validate_timezone,
     validate_video_target,
     validate_youtube_target,
 )
@@ -76,6 +85,8 @@ COMMENT_LIMIT_MAX = 100
 HASHTAG_LIMIT_MAX = 100
 PLAYLIST_LIMIT_DEFAULT = 50
 PLAYLIST_LIMIT_MAX = 200
+LIVE_LIMIT_DEFAULT = 12
+LIVE_LIMIT_MAX = 50
 PLAYLIST_SAMPLE_NOTE = (
     "Playlist analytics use public metadata only. Private or unlisted playlists, "
     "hidden view counts, and YouTube Studio metrics are unavailable. "
@@ -529,6 +540,146 @@ class YoutubeEngine:
             sequence_insight=playlist_sequence_insight(items),
             note=note,
         )
+
+    def fetch_channel_live(
+        self,
+        target: str,
+        *,
+        limit: int = LIVE_LIMIT_DEFAULT,
+        tz: str = "UTC",
+    ) -> ChannelLiveResult:
+        parsed = validate_channel_target(target)
+        tz_name = validate_timezone(tz)
+        limit = _clamp_limit(limit, maximum=LIVE_LIMIT_MAX)
+        channel_url = self._resolve_channel_url(parsed)
+        streams_url = channel_streams_url(parsed)
+
+        meta: dict[str, Any] = {}
+        try:
+            meta = self._extract(channel_url, extract_flat=True, playlistend=1)
+        except EngineError:
+            meta = {}
+
+        available = True
+        note = LIVE_SAMPLE_NOTE
+        try:
+            streams_info = self._extract(streams_url, extract_flat=True, playlistend=limit)
+        except EngineError:
+            available = False
+            streams_info = {"entries": []}
+            note = "The public streams tab was unavailable. " + LIVE_SAMPLE_NOTE
+
+        streams = self._entries_to_live_items(streams_info)[:limit]
+        streams = self._enrich_live_items(streams)
+        channel_id = _first_str(meta, "channel_id", "id") or parsed.channel_id
+        self._fill_live_from_rss(channel_id, streams)
+        for item in streams:
+            item.status = classify_live_status(  # type: ignore[assignment]
+                live_status=item.live_status,
+                was_live=item.was_live,
+                is_live=item.is_live,
+                release_timestamp=item.release_timestamp,
+            )
+            item.scheduled_at = _iso_from_timestamp(item.release_timestamp)
+            item.published_at = _iso_from_timestamp(item.timestamp) or item.upload_date
+
+        if available and not streams:
+            note = "The public streams tab returned no live streams or premieres. " + LIVE_SAMPLE_NOTE
+
+        regular_median = self._regular_upload_median(channel_url, limit)
+        result = ChannelLiveResult(
+            channel_id=channel_id,
+            title=_first_str(meta, "channel", "uploader", "title") or parsed.raw,
+            handle=_normalize_handle(_first_str(meta, "uploader_id", "channel")) or parsed.handle,
+            url=channel_url,
+            streams_url=streams_url,
+            tz=tz_name,
+            available=available,
+            note=note,
+            streams=streams,
+        )
+        return enrich_channel_live(result, regular_upload_median_views=regular_median)
+
+    def _entries_to_live_items(self, info: dict[str, Any]) -> list[LiveStreamItem]:
+        items: list[LiveStreamItem] = []
+        for entry in info.get("entries") or []:
+            if not entry:
+                continue
+            video_id = str(entry.get("id") or "")
+            if not VIDEO_ID_RE.fullmatch(video_id):
+                continue
+            timestamp = _safe_int(entry.get("timestamp"))
+            release_timestamp = _safe_int(entry.get("release_timestamp"))
+            items.append(
+                LiveStreamItem(
+                    video_id=video_id,
+                    title=str(entry.get("title") or video_id),
+                    url=_watch_url(video_id),
+                    live_status=_first_str(entry, "live_status"),
+                    was_live=_safe_bool(entry.get("was_live")),
+                    is_live=_safe_bool(entry.get("is_live")),
+                    view_count=_safe_int(entry.get("view_count")),
+                    like_count=_safe_int(entry.get("like_count")),
+                    comment_count=_safe_int(entry.get("comment_count")),
+                    duration_seconds=_safe_int(entry.get("duration")),
+                    upload_date=_normalize_date(entry.get("upload_date") or entry.get("release_date"))
+                    or _date_from_timestamp(timestamp or release_timestamp),
+                    timestamp=timestamp,
+                    release_timestamp=release_timestamp,
+                    channel_id=entry.get("channel_id"),
+                    channel_title=entry.get("channel") or entry.get("uploader"),
+                )
+            )
+        return items
+
+    def _enrich_live_items(self, items: list[LiveStreamItem]) -> list[LiveStreamItem]:
+        if not items:
+            return items
+        api_stats = self._lookup_api_stats([item.video_id for item in items])
+        for item in items:
+            stats = api_stats.get(item.video_id)
+            if stats:
+                _apply_live_stats(item, stats)
+            if _needs_live_detail(item):
+                try:
+                    detail = self._extract(_watch_url(item.video_id), extract_flat=False)
+                    _apply_live_detail(item, detail)
+                except EngineError:
+                    pass
+            item.url = _watch_url(item.video_id)
+        return items
+
+    def _fill_live_from_rss(self, channel_id: str | None, items: list[LiveStreamItem]) -> None:
+        if not items:
+            return
+        proxies = [
+            VideoMetrics(
+                video_id=item.video_id,
+                title=item.title,
+                url=item.url,
+                content_type="long",
+                view_count=item.view_count,
+                upload_date=item.upload_date,
+            )
+            for item in items
+        ]
+        self._fill_from_rss(channel_id, proxies)
+        by_id = {video.video_id: video for video in proxies}
+        for item in items:
+            filled = by_id.get(item.video_id)
+            if not filled:
+                continue
+            if item.view_count is None and filled.view_count is not None:
+                item.view_count = filled.view_count
+            if item.upload_date is None and filled.upload_date:
+                item.upload_date = filled.upload_date
+
+    def _regular_upload_median(self, channel_url: str, limit: int) -> float | None:
+        videos_info = self._extract_tab(channel_url, "videos", limit)
+        videos = self._entries_to_videos(videos_info, hinted="long")
+        if videos and all(video.view_count is None for video in videos):
+            videos = self._enrich_videos(videos)
+        return numeric_median([video.view_count for video in videos])
 
     def _fill_playlist_stats(self, videos: list[VideoMetrics]) -> list[VideoMetrics]:
         """Fill missing public stats from the optional API; keep flat extraction otherwise."""
@@ -1369,6 +1520,69 @@ def _empty_hashtag_result(
         sort="recent",
         content_filter=content_filter,
     )
+
+
+def _safe_bool(value: Any) -> bool | None:
+    if isinstance(value, bool):
+        return value
+    return None
+
+
+def _needs_live_detail(item: LiveStreamItem) -> bool:
+    return (
+        item.live_status is None
+        or item.view_count is None
+        or item.duration_seconds is None
+        or (item.timestamp is None and item.release_timestamp is None and item.upload_date is None)
+    )
+
+
+def _apply_live_stats(item: LiveStreamItem, stats: dict[str, Any]) -> None:
+    if stats.get("title"):
+        item.title = str(stats["title"])
+    for field in ("view_count", "like_count", "comment_count", "duration_seconds"):
+        if stats.get(field) is not None:
+            setattr(item, field, stats[field])
+    if stats.get("upload_date"):
+        item.upload_date = stats["upload_date"]
+    if stats.get("channel_id"):
+        item.channel_id = stats["channel_id"]
+    if stats.get("channel_title"):
+        item.channel_title = stats["channel_title"]
+
+
+def _apply_live_detail(item: LiveStreamItem, info: dict[str, Any]) -> None:
+    _apply_live_stats(
+        item,
+        {
+            "title": info.get("title"),
+            "view_count": _safe_int(info.get("view_count")),
+            "like_count": _safe_int(info.get("like_count")),
+            "comment_count": _safe_int(info.get("comment_count")),
+            "duration_seconds": _safe_int(info.get("duration")),
+            "upload_date": _normalize_date(info.get("upload_date") or info.get("release_date"))
+            or _date_from_timestamp(info.get("timestamp") or info.get("release_timestamp")),
+            "channel_id": info.get("channel_id"),
+            "channel_title": info.get("channel") or info.get("uploader"),
+        },
+    )
+    live_status = _first_str(info, "live_status")
+    if live_status:
+        item.live_status = live_status
+    was_live = _safe_bool(info.get("was_live"))
+    if was_live is not None:
+        item.was_live = was_live
+    is_live = _safe_bool(info.get("is_live"))
+    if is_live is not None:
+        item.is_live = is_live
+    timestamp = _safe_int(info.get("timestamp"))
+    if timestamp is not None:
+        item.timestamp = timestamp
+    release_timestamp = _safe_int(info.get("release_timestamp"))
+    if release_timestamp is not None:
+        item.release_timestamp = release_timestamp
+    if item.upload_date is None:
+        item.upload_date = _date_from_timestamp(item.timestamp or item.release_timestamp)
 
 
 def _iso_from_timestamp(value: int | None) -> str | None:
