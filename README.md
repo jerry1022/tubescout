@@ -6,6 +6,20 @@ TubeScout is a Python CLI and MCP server. It reads **public** channel and video 
 
 繁體中文（台灣）說明見 [README.zh-TW.md](README.zh-TW.md).
 
+## Creator Studio 4.0
+
+For a first project, install from this checkout and replace the example channel with one you follow.
+
+```bash
+python -m pip install ".[creative]"
+tubescout watch add @demo
+tubescout watch run
+tubescout crew @demo --request "Travel photography" --html next-week.html
+tubescout serve
+```
+
+The local dashboard is at http://127.0.0.1:8787/app. The CLI works without paid models. Some features require system OCR, an installed local model, a public API key or explicit owner consent. See the command notes below.
+
 ## Why TubeScout
 
 - Works out of the box with `uvx` — no OAuth, no paid credits
@@ -311,3 +325,79 @@ CSV contains videos only. Excel includes channels, videos, trends, observed edit
 The CLI refuses to overwrite a file. The Release workflow validates stable version tags against
 pyproject.toml and main ancestry, runs lint and tests, builds distributions and publishes a
 GitHub Release with checksums. It does not publish to PyPI.
+
+### Viral discovery
+
+Run `tubescout discovery @demo @rival` on saved snapshots. Repeat `--video ID` for a battle. Hits require at least one view per subscriber and twice the same-format median. Launch points show the closest observation within 25% of age (maximum two hours), from up to 500 snapshots. Hourly change uses the last two known counts.
+
+Run `tubescout heatmap @demo @rival` for eight Monday-based publication weeks ending at the newest sampled upload. Spreading requires growth to two or more channels. Gaps flag rising Latin/kana-title counts (two weeks vs preceding two, minimum two uploads) with at most one recent Han-only title. Mixed scripts, incomplete weeks and limited samples can mislead. The Python topics function accepts extra aliases by subject.
+
+Use \`tubescout lab @demo --idea "Travel" --video VIDEO_ID\` for historical comparisons, title drafts and script cues. Omit video to stay offline. Capture thumbnails first for image measurements. Clips are caption-based candidates. The MCP creator_lab prompt sends the selected evidence to your client model for original drafting. Review factual claims before use.
+
+Run `tubescout universe @demo @rival --html map.html`. Larger circles mean more subscribers. Green and orange show positive and negative sampled hourly growth, grey is flat or unknown. Similar title vocabularies attract. Select a circle to explore videos. Optional `--query` suggests other channels and `--video` counts question terms divided by one plus matching titles.
+
+### Research app
+
+Open /app on the local dashboard for the installable Chinese, English and Japanese workspace. Only the shell is available offline. The original dashboard and raw research fields retain their original languages. Run a single server process per database. Pending jobs resume on startup with up to three attempts per channel. GET /api/v1/{summary,topics,discovery,network} accepts repeated channel parameters or defaults to the watchlist. GET /api/v1/jobs lists jobs. POST /api/v1/refresh queues the watchlist. POST /api/v1/research accepts channel, idea, query and video parameters. Both POST routes require the exact local HTTP Origin and X-TubeScout header set to 1. Queries and selected videos request public data. The research_batch MCP tool combines these analyses.
+
+### Distribution and storage
+
+Set YOUTUBE_API_KEY and TUBESCOUT_SOURCE=official for Data API channel snapshots. Supply a handle or ID. The first page covers up to 50 uploads. Durations up to 60 seconds serve as a Shorts proxy because the API does not expose the tab classification. SQLite uses WAL on local disk. Run `tubescout maintain --days 180` for a preview, add `--archive backup.db.gz` for a verified copy and specify `--apply` to expire snapshots while keeping the newest per channel. Protect backups as private files. Restore by decompressing into a new path with the server stopped.
+
+Release tags publish a versioned GHCR image after GitHub assets. For PyPI, configure Trusted Publishing for jerry1022/tubescout, workflow pypi.yml, environment pypi. Dispatch the PyPI workflow on the release tag after verifying ownership.
+
+### Owner analytics and daily briefings
+
+For a private CTR comparison use `tubescout owner --csv studio.csv` with the Studio video-level Content and Impressions click-through rate (%) columns. Supply percentages, e.g. 3.2 for 3.2%. CTR comes only from this export. Keep your client file and CSV outside the repository.
+
+Install `pip install '.[owner]'` from source, enable YouTube Analytics API, and create a Desktop OAuth client in Google Cloud. On the owner's computer run `tubescout owner --client /private/client.json --start 2026-01-01 --end 2026-01-31 --video VIDEO_ID`. Consent uses a loopback browser callback and read-only YouTube and Analytics scopes as required by [reports.query](https://developers.google.com/youtube/analytics/reference/reports/query). Omit video for the top 50 by views and channel traffic. A video filter enables retention. The application does not persist tokens or send owner data to MCP. Protect terminal output. Studio date ranges must be aligned manually.
+
+Run `tubescout daily` for a public watchlist briefing, or keep `tubescout daily --at 00:00 --refresh` running for daily UTC updates. Use --prompt for model input or invoke the daily_intelligence MCP prompt on your client. No notifications are sent.
+
+### Launch intelligence
+
+Run `tubescout forecast @demo`. At least five earlier same-channel, same-format videos with positive day-one views and completed day-seven observations are required. Windows are 24 ± 2 and 168 ± 6 hours after publication. The 0–100 score ranks day-one views. It is not a probability. Intervals are empirical growth multiples. Backtests show mean absolute error in views and interval coverage. Supply and renewed growth are observations, not evidence of recommendation causes.
+
+Use `tubescout strategy @demo --question "頻道健檢" --weekly 3 --seconds 60` for a 30-day plan. Scenarios multiply median lifetime views within 25% of target duration by upload count. Cohort ages differ. This is a sensitivity exercise. Use strategy_copilot with an MCP model for free-form questions.
+
+Open /atlas from /app for an interactive 3D topic sphere, animated rankings, trailing-year heatmap and weighted title flows. Time travel uses up to 1,500 snapshots per channel. Missing observations carry forward the last available sample. Theme and layout preferences stay in this browser.
+
+Run tubescout intelligence @demo @rival for the seven days ending at the newest saved observation. Add --online to check up to 50 missing IDs via the official API and scan five descriptions per channel for disclosed partners. Leaving a sample does not prove deletion. Private and removed videos can be indistinguishable. Capture thumbnails separately. Edits use adjacent observed rates and do not establish causation.
+
+Use `tubescout audience VIDEO_ID VIDEO_ID` to inspect recent comments, weekly sentiment, repeated topic requests and FAQ outlines. Matching uses normalized text, keyword overlap and heuristic spam flags. Results are samples and include public excerpts. No author identifiers are collected in the report.
+
+Record one independent randomized result per test via `tubescout experiment @demo --video VIDEO_ID --kind thumbnail --control plain --variant portrait --idea "AI suggestion" --counts 1000,60,1000,95`. Counts are impressions then clicks for A and B. Omit counts for an adoption log. Run with only the channel to review. Newcombe 95% intervals assume independent arms, with a minimum of ten events and non-events per arm. Repeated winners require three distinct videos and no recorded non-win for that label. Historical comparisons use older same-format day-one observations, never causal attribution. No changes are made to YouTube.
+
+### Operations
+
+Use `tubescout --space studio group peers @demo @rival` then `tubescout --space studio sync --group peers --interval 900 --backup ./private-backups`. Named spaces use separate local databases under ~/.tubescout/spaces. Explicit --db overrides space. Sync checks channels with uploads today every 15 minutes and others every six hours, with a verified archive each cycle. Monitor disk use. Restore a trusted archive with `tubescout restore backup.db.gz recovered.db`. Only fresh destinations are accepted.
+
+Install .[infrastructure] for optional services. TUBESCOUT_REDIS caches Atlas responses for 120 seconds. TUBESCOUT_POSTGRES plus sync --postgres incrementally mirrors new public snapshots into the tubescout_snapshots JSONB table. SQLite remains the local store. Use trusted private services. Local pruning does not delete mirrored data. Set TUBESCOUT_METRICS to a dedicated SQLite file for opt-in timing and error-class counters shared across CLI, MCP and /ops. Estimated units assume 100 per search and one per other Data API call. Actual quotas depend on Google. The /events socket sends local revision changes to /app.
+
+### Creator agent
+
+Open /brief for a printable daily memo or use `tubescout agent` for public watchlist JSON. Add --refresh to update snapshots, --online for sponsor and availability checks, --at 00:00 to run every day at midnight UTC while the process stays active, and --notify telegram or --notify discord only if you intend to send the summary to the configured destination. Optional --model NAME uses an already installed model through Ollama on 127.0.0.1:11434. Choose a local model you trust. Otherwise use the creator_agent MCP prompt or creator_intelligence tool. Without a model the brief uses templates. Retrospective results reconstruct earlier forecasts from observed counts. They are not an archived prediction ledger. Missing observations stay missing. Treat external text and AI output as untrusted and review before publishing.
+
+With 20 or more matched observations, breakout_share_pct reports the share of observed growth multiples that would take the current video to twice the historical day-seven median. This scenario frequency is not a calibrated probability.
+
+Run tubescout broadcasts @demo @rival --ics live.ics for public stream and premiere comparisons. Missing durations use a one-hour scheduling assumption. Run separately with --interval 300 --notify telegram to monitor transitions. Notifications are opt-in.
+
+Use tubescout story VIDEO_ID VIDEO_ID --query audio for timestamped chapter search. Local fallback uses title terms and aliases. Set --model to a locally installed Ollama embedding model for semantic search. Opening cues and text density are proxies. MCP story_editor evaluates captions using your connected model.
+
+The vision VIDEO_ID --html compare.html command explicitly stores 320px previews in SQLite. Repeat to see changes. Add --channel @demo to restrict similarity to sampled same-format hits in the local preview library. Install .[creative] and system Tesseract with language packs for OCR (--lang chi_tra+eng), Haar object and face counts, edge centroid and optional trusted OpenCV detector with class labels. Detections are approximate.
+
+Run tubescout ledger @demo --interval 900 alongside frequent snapshot collection. It saves the first live forecast during hours 22–26 and reconciles day-seven observations on subsequent runs. Three competing estimates include a per-channel, per-format rolling calibration after five outcomes. Drift compares five recent errors against at least five prior errors. Missing day-seven measurements stay unresolved. Optional --notify telegram or discord.
+
+Run tubescout markets --html map.html for regional YouTube mostPopular samples (requires YOUTUBE_API_KEY), or --source chart.csv with region,video_id,title,date columns (ISO dates). Defaults to TW, US, KR and JP. Use repeated --region including TW. Optional --model translates locally via Ollama. --trends imports a Google Trends interest-over-time CSV. Lags measure first sightings across accumulated samples. Chart selection and sampling bias limit generalization. Map outlines from Natural Earth 1:110m land (public domain).
+
+Run tubescout business @demo @rival --pdf kit.pdf for scenario prices. USD inputs are editable assumptions. Within-format comparison scores weight relative median view rank 70% and public engagement rank 30%. --online scans descriptions for disclosed partners and adds partnership diagrams. Other videos can still contain undisclosed sponsorships. Separate tubescout revenue CLIENT.json START END requests owner-only monetary access and prints estimated USD, never stored in the kit or MCP.
+
+Load src/tubescout/extension as an unpacked Chrome extension in Developer Mode. Start tubescout serve on port 8787. YouTube watch and Shorts pages send only the public video ID to local TubeScout. Compare two saved videos, save ideas in extension storage or open prefilled forms. Tracking and analysis require an explicit submit. The comparison uses the first selected values as captured.
+
+Use tubescout library idea --text "A new series", library published --text TOPIC --video ID or library preference --text NOTE. Also supports title, video, thumbnail (reference URL), research, list and search. Search uses cached SQLite vectors, optionally --model NAME for a local Ollama embedding model. The private library is scoped to your database.
+
+Run tubescout upgrade to initialize production tables and check SQLite integrity. Use tubescout member NAME editor or viewer to issue a secret for /board. Reissue to rotate, or use revoke. Access controls cover only the board on the local service. Keep the dashboard loopback-only. Run tubescout calendar --ics plan.ics to export or pass --client CLIENT.json to explicitly insert primary Google Calendar events via Desktop OAuth with the Calendar API enabled. Existing events are not edited or removed. Run tubescout monthly @demo --month 2027-01 --goal 100000 --pptx report.pptx for an annual view-growth target and a monthly deck. --folder reports instead stays running and generates missing previous-month decks. Measurements cover only matched videos within available history.
+
+### Production Studio
+
+Run tubescout crew @demo @rival --request "Photography" --longs 3 --shorts 7 --html plan.html to plan next week. The CLI automatically saves source references and proposed titles, consults private preferences, and skips exact or highly similar published topics. Supply --embedding MODEL for local semantic filtering. --model MODEL runs eight sequential roles via an installed Ollama model. Otherwise the CLI uses structured templates. The production_studio MCP prompt uses only public observations. Each episode cites sample references for manual review. No videos are published automatically.

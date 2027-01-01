@@ -14,10 +14,9 @@ def _annotation_flag(annotations: object, snake: str, camel: str) -> bool | None
     return getattr(annotations, camel, None)
 
 
-def test_mcp_tool_registration_and_execution(
-    fake_engine, tmp_path: Path, monkeypatch
-) -> None:
+def test_mcp_tool_registration_and_execution(fake_engine, tmp_path: Path, monkeypatch) -> None:
     monkeypatch.setenv("TUBESCOUT_DB", str(tmp_path / "mcp.db"))
+
     async def _run() -> None:
         async with Client(mcp) as client:
             tools = await client.list_tools()
@@ -28,6 +27,8 @@ def test_mcp_tool_registration_and_execution(
                 "channel_watchlist",
                 "creator_studio",
                 "batch_radar",
+                "creator_intelligence",
+                "research_batch",
                 "opportunity_radar",
                 "channel_stats",
                 "search_videos",
@@ -49,6 +50,8 @@ def test_mcp_tool_registration_and_execution(
             for name in (
                 "creator_studio",
                 "batch_radar",
+                "creator_intelligence",
+                "research_batch",
                 "opportunity_radar",
                 "channel_stats",
                 "search_videos",
@@ -84,9 +87,7 @@ def test_mcp_tool_registration_and_execution(
             outliers = await client.call_tool("channel_outliers", {"target": "@demo"})
             assert outliers.data["outliers"][0]["outlier_score"] == 3.4
 
-            search = await client.call_tool(
-                "search_videos", {"query": "AI Shorts", "content_filter": "shorts"}
-            )
+            search = await client.call_tool("search_videos", {"query": "AI Shorts", "content_filter": "shorts"})
             assert search.data[0]["content_type"] == "short"
 
             compared = await client.call_tool("compare_channels", {"targets": ["@demo", "@rival"]})
@@ -109,9 +110,7 @@ def test_mcp_tool_registration_and_execution(
 
             attacker_db = tmp_path / "attacker" / "escape.db"
             try:
-                await client.call_tool(
-                    "snapshot_channel", {"target": "@demo", "db_path": str(attacker_db)}
-                )
+                await client.call_tool("snapshot_channel", {"target": "@demo", "db_path": str(attacker_db)})
             except Exception as extra_arg_error:  # noqa: BLE001 - extra MCP args may be rejected
                 assert extra_arg_error is not None
             assert not attacker_db.exists()
@@ -138,9 +137,7 @@ def test_mcp_tool_registration_and_execution(
             assert len(batch.data) == 2
             assert batch.data[1]["is_short"] is True
 
-            transcript = await client.call_tool(
-                "video_transcript", {"video_id": "dQw4w9wgGcQ", "lang": "zh-TW"}
-            )
+            transcript = await client.call_tool("video_transcript", {"video_id": "dQw4w9wgGcQ", "lang": "zh-TW"})
             assert transcript.data["language"] == "zh-TW"
             assert transcript.data["segments"]
 
@@ -148,9 +145,7 @@ def test_mcp_tool_registration_and_execution(
             assert comments.data["viewer_questions"]
             assert any("怎麼" in item["text"] for item in comments.data["viewer_questions"])
 
-            suggest = await client.call_tool(
-                "search_suggest", {"query": "AI Shorts", "lang": "zh-TW", "region": "TW"}
-            )
+            suggest = await client.call_tool("search_suggest", {"query": "AI Shorts", "lang": "zh-TW", "region": "TW"})
             assert suggest.data["suggestions"]
 
             hashtag_schema = (
@@ -162,9 +157,7 @@ def test_mcp_tool_registration_and_execution(
             assert "db_path" not in hashtag_props
             assert "path" not in hashtag_props
 
-            hashtag = await client.call_tool(
-                "hashtag_videos", {"tag": "#AI", "limit": 10, "sort": "outlier"}
-            )
+            hashtag = await client.call_tool("hashtag_videos", {"tag": "#AI", "limit": 10, "sort": "outlier"})
             assert hashtag.data["hashtag"] == "AI"
             assert hashtag.data["videos"]
             assert hashtag.data["summary"]["shorts_count"] >= 1
@@ -180,9 +173,7 @@ def test_mcp_tool_registration_and_execution(
             assert "path" not in playlist_props
             assert "db" not in playlist_props
 
-            playlist = await client.call_tool(
-                "playlist_videos", {"target": "PLdemoPlaylist01", "limit": 10}
-            )
+            playlist = await client.call_tool("playlist_videos", {"target": "PLdemoPlaylist01", "limit": 10})
             assert playlist.data["playlist_id"] == "PLdemoPlaylist01"
             assert playlist.data["videos"]
             assert playlist.data["videos"][0]["position"] == 1

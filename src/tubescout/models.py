@@ -32,6 +32,7 @@ class VideoMetrics:
     channel_id: str | None = None
     channel_title: str | None = None
     outlier_score: float | None = None
+    published_at: str | None = None
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)

@@ -74,6 +74,7 @@ def _version_callback(value: bool) -> None:
 
 @app.callback()
 def main(
+    space: str | None = None,
     version: bool = typer.Option(
         False,
         "--version",
@@ -83,6 +84,16 @@ def main(
     ),
 ) -> None:
     """Zero-key YouTube and Shorts competitor analytics."""
+    if space:
+        import os
+        from pathlib import Path
+
+        from tubescout.operations import name
+
+        try:
+            os.environ["TUBESCOUT_DB"] = str(Path.home() / ".tubescout" / "spaces" / name(space) / "data.db")
+        except ValueError as exc:
+            _fail(exc)
 
 
 def _output_mode(json_output: bool, markdown: bool) -> str:
@@ -662,4 +673,458 @@ def export(
         for key, reason in result["errors"].items():
             typer.echo(f"{key}: {reason}", err=True)
     except (ValueError, OSError, sqlite3.Error) as exc:
+        _fail(exc)
+
+
+@app.command()
+def discovery(targets: list[str], video: list[str] | None = None, ceiling: int = 50000, db: str | None = None):
+    """Find small-channel hits or compare repeated --video IDs from saved snapshots."""
+    from tubescout.discovery import discover
+
+    try:
+        typer.echo(dumps(discover(targets, video, ceiling, db)))
+    except ValueError as exc:
+        _fail(exc)
+
+
+@app.command()
+def heatmap(targets: list[str], db: str | None = None):
+    """Eight publication weeks, channel diffusion and cross-script gaps."""
+    from tubescout.topics import topics
+
+    try:
+        typer.echo(dumps(topics(targets, db)))
+    except ValueError as exc:
+        _fail(exc)
+
+
+@app.command()
+def lab(targets: list[str], idea: str = typer.Option(...), video: list[str] | None = None, db: str | None = None):
+    """Draft series, analyze breakout traits and optionally fetch captions for --video."""
+    from tubescout.lab import lab as draft
+
+    try:
+        typer.echo(dumps(draft(targets, idea, video, db)))
+    except ValueError as exc:
+        _fail(exc)
+
+
+@app.command()
+def universe(targets: list[str], query: str | None = None, video: list[str] | None = None,
+             html: str | None = None, db: str | None = None):
+    """Find rival channels and unmet viewer questions. Optionally export an interactive map."""
+    from pathlib import Path
+
+    from tubescout.universe import chart
+    from tubescout.universe import universe as graph
+
+    try:
+        result = graph(targets, query, video, db)
+        if html:
+            with Path(html).open("x", encoding="utf-8") as out:
+                out.write('<meta charset="utf-8"><style>article:target{background:#cdeec7}</style>' + chart(result))
+        typer.echo(dumps(result))
+    except (ValueError, RuntimeError, OSError) as exc:
+        _fail(exc)
+
+
+@app.command()
+def maintain(days: int = 180, archive: str | None = None, apply: bool = False, db: str | None = None):
+    """Preview expiry. --archive saves a gzip DB. --apply requires a verified archive."""
+    import sqlite3
+
+    from tubescout.maintenance import maintain as run
+
+    try:
+        typer.echo(dumps(run(days, archive, apply, db)))
+    except (ValueError, OSError, sqlite3.Error) as exc:
+        _fail(exc)
+
+
+@app.command()
+def owner(client: str | None = None, csv: str | None = None, video: str | None = None,
+          start: str | None = None, end: str | None = None):
+    """Private Studio CSV and/or read-only OAuth reports. Never stored in snapshots."""
+    from tubescout.owner import advice, authorize, reports, studio_csv
+
+    try:
+        if not (client or csv) or (client and not (start and end)):
+            raise ValueError("Provide --csv or --client with --start and --end (YYYY-MM-DD)")
+        clicks = studio_csv(csv) if csv else {}
+        data = {}
+        if client:
+            with authorize(client) as session:
+                data = reports(session, start, end, video)
+        typer.echo(dumps(dict(analytics=data, studio_ctr_pct=clicks, experiments=advice(data, clicks))))
+    except (ValueError, OSError) as exc:
+        _fail(exc)
+
+
+@app.command()
+def daily(at: str | None = None, refresh: bool = False, prompt: bool = False, db: str | None = None):
+    """Print once, or stay running with --at HH:MM (UTC). --refresh fetches the watchlist."""
+    from datetime import datetime, timezone
+    from time import sleep
+
+    from tubescout.digest import briefing, delay, digest
+
+    try:
+        while True:
+            if at:
+                sleep(delay(at, datetime.now(timezone.utc)))
+            data = digest(db, refresh)
+            typer.echo(briefing(data) if prompt else dumps(data))
+            if not at:
+                break
+    except (ValueError, OSError) as exc:
+        _fail(exc)
+
+
+@app.command()
+def forecast(targets: list[str], db: str | None = None):
+    """Estimate day seven from 24h counts, with walk-forward validation."""
+    from tubescout.forecast import forecast as predict
+
+    try:
+        typer.echo(dumps(predict(targets, db)))
+    except ValueError as exc:
+        _fail(exc)
+
+
+@app.command()
+def strategy(targets: list[str], question: str = "", weekly: int = 2, seconds: int = 300, db: str | None = None):
+    """Inspect strategy shifts, a duration scenario and a 30-day calendar."""
+    from tubescout.strategy import strategy as plan
+
+    try:
+        typer.echo(dumps(plan(targets, question, weekly, seconds, db)))
+    except ValueError as exc:
+        _fail(exc)
+
+
+@app.command()
+def intelligence(targets: list[str], online: bool = False, db: str | None = None):
+    """Weekly rival report. --online checks availability and recent sponsorship disclosures."""
+    from tubescout.intel import weekly
+
+    try:
+        typer.echo(dumps(weekly(targets, db, online)))
+    except ValueError as exc:
+        _fail(exc)
+
+
+@app.command()
+def audience(videos: list[str]):
+    """Group public comments by week, unmet requests and cross-video FAQs."""
+    from tubescout.audience import audience as analyze
+
+    try:
+        typer.echo(dumps(analyze(videos)))
+    except ValueError as exc:
+        _fail(exc)
+
+
+@app.command()
+def experiment(target: str, video: str | None = None, kind: str = "title", control: str = "", variant: str = "",
+               idea: str = "", counts: str | None = None, db: str | None = None):
+    """List or record a test. --counts A_impressions,A_clicks,B_impressions,B_clicks."""
+    from tubescout.experiments import experiments
+
+    try:
+        values = list(map(int, counts.split(","))) if counts else None
+        if values is not None and len(values) != 4:
+            raise ValueError("Supply four counts")
+        typer.echo(dumps(experiments(target, video, kind, control, variant, idea, values, db)))
+    except ValueError as exc:
+        _fail(exc)
+
+
+@app.command()
+def group(label: str, targets: list[str] | None = typer.Argument(None), db: str | None = None):
+    """Save a named group of channels, or list its members."""
+    from tubescout.operations import groups
+
+    try:
+        typer.echo(dumps(groups(label, targets, db)))
+    except ValueError as exc:
+        _fail(exc)
+
+
+@app.command()
+def sync(group: str | None = None, backup: str | None = None, postgres: bool = False,
+         interval: int = typer.Option(0, min=0), db: str | None = None):
+    """Update due channels. Optionally repeat, archive and mirror new public snapshots."""
+    import time
+
+    from tubescout.operations import sync as update
+
+    try:
+        while True:
+            typer.echo(dumps(update(db, group, backup, postgres)))
+            if not interval:
+                break
+            time.sleep(max(60, interval))
+    except Exception as exc:
+        _fail(RuntimeError(f"Sync failed ({type(exc).__name__}). Check configuration and storage."))
+
+
+@app.command()
+def restore(archive: str, destination: str):
+    """Restore a trusted gzip backup to a fresh database."""
+    import sqlite3
+
+    from tubescout.operations import restore as recover
+
+    try:
+        typer.echo(recover(archive, destination))
+    except (ValueError, OSError, sqlite3.Error, EOFError) as exc:
+        _fail(exc)
+
+
+@app.command()
+def diagnostics():
+    """Show opt-in MCP timings, API usage estimates and error classes."""
+    from tubescout.operations import usage
+
+    typer.echo(dumps(usage()))
+
+
+@app.command()
+def agent(at: str | None = None, idea: str = "", refresh: bool = False, online: bool = False,
+          model: str | None = None, notify: str | None = None, db: str | None = None):
+    """Run once or stay active at HH:MM UTC. Network reads, local model and delivery are opt-in."""
+    import sqlite3
+    from datetime import datetime, timezone
+    from time import sleep
+
+    from tubescout.agent import brief, local_model, summary
+    from tubescout.digest import delay
+    from tubescout.monitor import deliver
+    from tubescout.watch import watch as run_watch
+
+    if notify and notify not in ("discord", "telegram"):
+        _fail(ValueError("Choose telegram or discord"))
+    if at:
+        try:
+            delay(at, datetime.now(timezone.utc))
+        except ValueError as exc:
+            _fail(exc)
+    while True:
+        if at:
+            sleep(delay(at, datetime.now(timezone.utc)))
+        try:
+            state = run_watch("run" if refresh else "list", db=db)
+            keys = [k for k in state["targets"] if k not in state.get("errors", {})]
+            if not keys:
+                raise ValueError("No available channels")
+            data = brief(keys, idea, db, online=online)
+            data["failed_channels"] = list(state.get("errors", {}))
+            if model:
+                data["memo"] = local_model(model, data)
+            typer.echo(dumps(data))
+            if notify:
+                deliver(notify, data.get("memo", summary(data))[:1800])
+        except (ValueError, RuntimeError, sqlite3.Error, OSError) as exc:
+            if not at:
+                _fail(exc)
+            typer.echo(f"Brief failed ({type(exc).__name__}). Retrying next scheduled day.", err=True)
+        if not at:
+            break
+
+
+@app.command()
+def broadcasts(targets: list[str], db: str | None = None, tz: str = "UTC", ics: str | None = None,
+               notify: str | None = None, interval: int = typer.Option(0, min=0)):
+    """Compare live schedules and track replays. Optional --interval in seconds."""
+    from time import sleep
+
+    from tubescout.broadcast import broadcast
+
+    if interval and ics:
+        _fail(ValueError("Use a one-shot run to export a calendar"))
+    try:
+        while True:
+            typer.echo(dumps(broadcast(targets, db, tz, ics, notify)))
+            if not interval:
+                break
+            sleep(max(60, interval))
+    except (ValueError, OSError, RuntimeError) as exc:
+        _fail(exc)
+
+
+@app.command()
+def story(videos: list[str], query: str = "", model: str | None = None):
+    """Chapter captions and find relevant moments. --model selects a local Ollama embedding model."""
+    from tubescout.story import story as analyze
+
+    try:
+        typer.echo(dumps(analyze(videos, query, model)))
+    except (ValueError, RuntimeError, OSError) as exc:
+        _fail(exc)
+
+
+@app.command()
+def vision(video: str, db: str | None = None, lang: str = "eng", html: str | None = None,
+           channel: list[str] | None = None, detector: str | None = None, labels: str | None = None):
+    """Save a local thumbnail preview and compare previous versions and similar designs."""
+    from tubescout.vision import vision as inspect
+
+    try:
+        typer.echo(dumps(inspect(video, db, lang, html, channel, detector, labels)))
+    except (ValueError, OSError, RuntimeError) as exc:
+        _fail(exc)
+
+
+@app.command()
+def ledger(targets: list[str], db: str | None = None, interval: int = typer.Option(0, min=0),
+           notify: str | None = None):
+    """Record near-day-one predictions and reconcile observed day-seven outcomes."""
+    from time import sleep
+
+    from tubescout.ledger import ledger as track
+    from tubescout.monitor import deliver
+
+    warned = set()
+    try:
+        while True:
+            report = track(targets, db)
+            typer.echo(dumps(report))
+            drift = {r["channel"] + " " + r["model"] for r in report["ranking"] if r["drift"]}
+            if notify and drift - warned:
+                deliver(notify, "Forecast drift · " + ", ".join(sorted(drift - warned)))
+            warned = drift
+            if not interval:
+                break
+            sleep(max(60, interval))
+    except (ValueError, RuntimeError, OSError) as exc:
+        _fail(exc)
+
+
+@app.command()
+def markets(region: list[str] | None = None, source: str | None = None, trends: str | None = None,
+            model: str | None = None, html: str | None = None, db: str | None = None):
+    """Compare regional mostPopular charts or import a CSV. TW must be included."""
+    from tubescout.markets import market
+
+    try:
+        typer.echo(dumps(market(db, region, source, trends, model, html)))
+    except (ValueError, KeyError, RuntimeError, OSError) as exc:
+        _fail(exc)
+
+
+@app.command()
+def business(targets: list[str], rpm_low: float = 1, rpm_high: float = 5, cpm: float = 20,
+             cost: float = 0, online: bool = False, pdf: str | None = None, db: str | None = None):
+    """Compare public commercial scenarios in USD and export a media kit."""
+    from tubescout.business import business as analyze
+    from tubescout.business import kit
+
+    try:
+        data = analyze(targets, rpm_low, rpm_high, cpm, cost, online, db)
+        if pdf:
+            kit(data, pdf)
+        typer.echo(dumps(data))
+    except (ValueError, OSError, ImportError, RuntimeError) as exc:
+        _fail(exc)
+
+
+@app.command()
+def revenue(client: str, start: str, end: str):
+    """Private owner-only estimated revenue by day. Requires separate monetary consent."""
+    from tubescout.business import revenue as report
+    from tubescout.owner import authorize
+
+    try:
+        with authorize(client, monetary=True) as session:
+            typer.echo(dumps(report(session, start, end)))
+    except (ValueError, OSError) as exc:
+        _fail(exc)
+
+
+@app.command()
+def library(action: str = typer.Argument("list"), text: str = "", video: str | None = None, model: str | None = None,
+            db: str | None = None):
+    """Save ideas, preferences, published topics and research, or search across saved notes."""
+    from tubescout.library import memory
+
+    try:
+        typer.echo(dumps(memory(action, text, video, model, db)))
+    except (ValueError, RuntimeError, OSError) as exc:
+        _fail(exc)
+
+
+@app.command()
+def member(user: str, role: str, db: str | None = None):
+    """Issue a board viewer/editor key, rotate by reissuing, or revoke."""
+    from tubescout.production import grant
+
+    try:
+        typer.echo(grant(user, role, db))
+    except ValueError as exc:
+        _fail(exc)
+
+
+@app.command()
+def calendar(ics: str | None = None, client: str | None = None, db: str | None = None):
+    """Export upcoming work. --client explicitly inserts primary Google Calendar events."""
+    from tubescout.production import schedule
+
+    try:
+        typer.echo(schedule(db, ics, client))
+    except Exception as exc:
+        _fail(ValueError(f"Calendar operation failed ({type(exc).__name__})"))
+
+
+@app.command()
+def monthly(targets: list[str], month: str | None = None, goal: int | None = None,
+            pptx: str | None = None, folder: str | None = None, db: str | None = None):
+    """Report sampled KPI deltas. --folder stays running and produces previous-month decks."""
+    from datetime import date, timedelta
+    from pathlib import Path
+    from time import sleep
+
+    from tubescout.production import deck, progress
+
+    try:
+        if folder and (month or pptx or goal):
+            raise ValueError("Use --folder on its own with channel targets")
+        while True:
+            previous = date.today().replace(day=1) - timedelta(days=1)
+            period = month or str(previous)[:7]
+            result = progress(targets, period, goal, db)
+            if not folder:
+                if pptx:
+                    deck(result, pptx)
+                typer.echo(dumps(result))
+                break
+            Path(folder).mkdir(parents=True, exist_ok=True)
+            path = Path(folder) / f"{period}.pptx"
+            if not path.exists():
+                deck(result, path)
+            sleep(3600)
+    except (ValueError, OSError, ImportError) as exc:
+        _fail(exc)
+
+
+@app.command()
+def upgrade(db: str | None = None):
+    """Apply production schema migrations and check database integrity."""
+    from tubescout.production import upgrade as migrate
+
+    typer.echo(dumps(migrate(db)))
+
+
+@app.command()
+def crew(targets: list[str], request: str = typer.Option(...), longs: int = 3, shorts: int = 7,
+         model: str | None = None, embedding: str | None = None, html: str | None = None,
+         db: str | None = None):
+    """Plan next week. Optional --model runs eight local roles. Saves private research notes."""
+    from tubescout.crew import plan, render
+
+    try:
+        data = plan(targets, request, longs, shorts, db, model, embedding)
+        if html:
+            render(data, html)
+        typer.echo(dumps(data))
+    except (ValueError, OSError, RuntimeError) as exc:
         _fail(exc)

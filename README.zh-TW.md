@@ -274,3 +274,49 @@ uv run tubescout export @mychannel @rival -o report.xlsx
 - 選題分數由相對觀看（40）、重複出現（15）、成長（15）、觀眾提問（20）及搜尋建議（10）組成。缺資料不加分。字幕取前三秒內開始的完整片段，情緒採中英關鍵字規則。可指定最多五個 --video。--prompt 產生企劃提示，MCP 的 creator_brief 由用戶端模型生成企劃。請先確認可分享其中的公開留言。
 - 推播預設關閉。設定環境變數 TUBESCOUT_TELEGRAM_TOKEN、TUBESCOUT_TELEGRAM_CHAT 或 TUBESCOUT_DISCORD_WEBHOOK，明確加入 --notify telegram 或 --notify discord 才會發送。每次最多六筆事件，同一平台、頻道、影片和事件成功送達後冷卻 24 小時。請勿提交憑證。
 - CSV 匯出影片資料。Excel 另有頻道、趨勢、標題變化與缺失資料表。MCP 新工具有 batch_radar、opportunity_radar 及 thumbnail_history。
+
+## 2.0 創作者工作區
+
+執行 `tubescout serve` 後在本機開啟 `/app`，可切換繁中、英文或日文。加入頻道後排程更新，多次快照才能計算增速。安裝到主畫面只會快取介面，分析仍須連回本機。原版首頁、CLI 及部分分析欄位維持原語言。
+
+- `tubescout discovery @demo @rival` 比較增速、互動與發布後 1、6、24、72 小時的實際觀測。缺精確時間不補值。加兩個以上 `--video ID` 可指定對戰。
+- `tubescout heatmap @demo @rival` 顯示最新影片所在週往前八週的題材擴散。日文假名、拉丁文字與漢字只是標題線索，無法代表國別。
+- `tubescout lab @demo --idea "新手攝影"` 比較爆款特徵並產生標題、縮圖及系列草稿。加 `--video ID` 會連線抓字幕找轉折與剪輯段落。先記錄縮圖才有影像特徵。
+- `tubescout universe @demo @rival --html map.html` 匯出互動圖。加 `--query 攝影` 搜尋競爭頻道，加 `--video ID` 比對留言問題與標題供給。
+- `tubescout maintain --days 180` 預覽過期資料。加 `--archive backup.db.gz` 建立完整備份，另加 `--apply` 才會刪除舊快照，每個頻道保留最後一筆。
+- `tubescout daily` 列出追蹤摘要。加 `--at 00:00 --refresh` 會在程序開啟期間每天台灣時間早上八點抓取。MCP 的 daily_intelligence 和 creator_lab 提示可由連接的 AI 生成文字，research_batch 可整批分析。
+- `tubescout owner --csv studio.csv` 僅在本機分析 YouTube Studio 匯出的各影片曝光點閱率百分比。OAuth 需安裝 owner 額外依賴與自備 Google 桌面 OAuth 用戶端，操作見英文說明。請勿分享金鑰或報表。
+
+## 3.0 創作情報
+
+先用 `tubescout watch add @demo @rival` 建立追蹤清單，再執行 `tubescout watch run` 與 `tubescout serve`。把範例換成實際頻道。瀏覽器開啟 /app，從導覽列進入 /atlas 歷史圖表、/brief 每日情報或 /ops 診斷頁面。
+
+| 指令 | 用途 |
+| --- | --- |
+| forecast @demo | 用首日實測值和至少五支已滿七天的同類影片估算七日觀看區間。分數是排名，回測只用當時已成熟的樣本。 |
+| strategy @demo --weekly 3 --seconds 60 | 內容健檢、情境試算與 30 天行事曆。透過 MCP strategy_copilot 可自由提問。 |
+| intelligence @demo @rival | 最新快照往前七天的競品變動，另加 --online 查可見狀態與合作揭露。 |
+| audience VIDEO_ID VIDEO_ID | 留言情緒、重複文字、需求分群與 FAQ 企劃。 |
+| experiment @demo | 實驗紀錄與重複勝出策略。輸入方式見英文文件。 |
+| agent --refresh --at 00:00 | 常駐執行，每天台灣時間早上八點產生情報。另加 --model 名稱可使用本機 Ollama。 |
+
+未啟用模型時使用範本。昨日結果是按歷史觀測重建的回測。無法從公開資訊斷定推薦原因或區分所有刪除與私人影片。同步、備份、PostgreSQL 公開快照鏡像、Redis 快取和診斷皆需自行啟用。私人分析不加入情報。預設不發送通知。
+
+## 4.0 製作工作室
+
+安裝原始碼時使用 `pip install ".[creative]"` 可啟用影像與文書工具。OCR 另需 Tesseract 及對應語言包。AI 使用已安裝的本機 Ollama 模型或 MCP 用戶端。核心功能不需要模型。
+
+| 指令 | 用途 |
+|---|---|
+| broadcasts @demo @rival --ics live.ics | 直播首播排程、回放增量與可能撞期。未提供長度時暫估一小時。 |
+| story VIDEO_ID --query 剪輯 | 字幕章節、節奏、重複內容與搜尋。加 --model 指定向量模型。 |
+| vision VIDEO_ID --html compare.html | 保存手機尺寸縮圖並比較版本、OCR、焦點和人臉數量。 |
+| ledger @demo --interval 900 | 首日紀錄預測，後續核對七日成效。另需持續收集快照。 |
+| markets --html markets.html | 地區榜單、題材落差和地圖。需官方金鑰或自行提供 CSV。 |
+| business @demo @rival --pdf kit.pdf | 報價與商業資料包。預設單價是假設值。私人收益用 revenue 另行授權。 |
+| library preference --text 偏好短句 | 本機偏好。以 published 記錄已拍過的題材。 |
+| member editor1 editor | 產生看板編輯金鑰，執行 serve 後開啟 /board。viewer 僅查看，revoke 撤銷。 |
+| monthly @demo --folder reports | 常駐產生上月簡報。依快照估算，並非 Studio 完整觀看。 |
+| crew @demo @rival --request 台灣AI工具 --longs 3 --shorts 7 --html plan.html | 下週製作企劃。加入 --model 模型名稱可依序執行八個角色。 |
+
+Chrome 可透過開發人員模式載入 src/tubescout/extension 資料夾。擴充功能只查詢本機 8787 服務。請勿將本機儀表板開放至公網。板卡與研究庫、縮圖及備份可能含個人資料，請妥善保存。

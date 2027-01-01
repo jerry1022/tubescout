@@ -1,0 +1,31 @@
+<!doctype html><html lang="zh-Hant"><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>TubeScout · Daily</title>
+<style>
+*{box-sizing:border-box}body{font:16px/1.65 system-ui;background:#f4f6ee;color:#163536;max-width:1100px;margin:auto;padding:3%;overflow-wrap:anywhere}
+nav{display:flex;justify-content:space-between}header{background:#113638;color:#cdfaac;border-radius:24px;padding:32px;margin:22px 0}
+h1{font-size:clamp(32px,6vw,68px);line-height:1.18;letter-spacing:-.03em;margin:12px 0}small{opacity:.8}
+main{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(390px,100%),1fr));gap:16px}
+section{background:white;border-radius:18px;padding:24px}h2{font-size:19px;margin-top:0}p{border-top:1px solid #e2eae6;padding-top:12px}
+a{color:inherit}button{border:0;border-radius:10px;padding:10px 16px;background:#b3eb8c;cursor:pointer}
+@media print{nav{display:none}section{break-inside:avoid}}
+</style>
+<nav><a href="/app">← TubeScout</a><button onclick="window.print()">列印 / PDF</button></nav>
+<header><small>TUBESCOUT　/　DAILY INTELLIGENCE</small><h1>今日創作方向</h1><span>讀取快照中…</span></header><main></main>
+<script>
+function el(parent,tag,text){let n=document.createElement(tag);n.textContent=text;parent.append(n);return n}
+function block(title,lines){const s=el(document.querySelector('main'),'section','');el(s,'h2',title);for(let text of lines.length?lines:['目前沒有符合條件的觀測'])el(s,'p',text)}
+fetch('/api/v1/brief').then(r=>r.json()).then(d=>{
+ if(!d.concepts)throw Error();
+ document.querySelector('h1').textContent=d.recommended;
+ document.querySelector('span').textContent='最新觀測 · '+d.as_of;
+ block('01　題材雷達',['擴散或跨語言機會　'+(d.trending.join('、')||'樣本不足'),'供給降溫　'+(d.cooling.join('、')||'尚無訊號')]);
+ block('02　小頻道爆款',d.breakouts.map(r=>r.channel+' · '+r.title+' · '+r.outlier+'×'));
+ block('03　標題與縮圖',d.concepts.map(r=>r.title+' ／ '+r.thumbnail));
+ block('04　拍攝腳本',d.script.map(r=>r.stage+' · '+r.action));
+ block('05　七日觀看區間',d.forecasts.map(r=>r.video+' · 排名 '+r.prediction.score+' · '+r.prediction.low+' – '+r.prediction.high+' · n='+r.prediction.n));
+ block('06　昨日到期回測',d.yesterday.map(r=>r.video+' · 預估 '+r.estimate+' ／ 實際 '+r.observed));
+ block('07　競品變化',d.changes.flatMap(r=>r.alerts.map(a=>r.channel+' · '+a)));
+ block('08　近期包裝調整',d.edits.map(r=>r.video+' · '+r.kind+' · 每小時 '+(r.before_hourly??'—')+' → '+(r.after_hourly??'—')));
+ block('09　重新加速',d.revivals.map(r=>r.channel+' · '+r.video+' · 每小時 +'+r.hourly));
+ block('10　多頻道同步發布',d.simultaneous.map(r=>r.topic+' · '+Object.keys(r.examples).join(' ／ ')));
+}).catch(()=>document.querySelector('span').textContent='請先加入追蹤頻道並儲存快照。')
+</script></html>

@@ -2,7 +2,45 @@
 
 All notable changes to TubeScout are documented in this file.
 
-## [Unreleased]
+## [4.0.0] - 2027-01-01
+
+- Orchestrate eight creative roles with provenance, local memory and printable production plans
+
+## [3.9.0] - 2027-01-01
+
+- Build collaborative production boards, calendar export, annual KPIs and recurring slide reports
+
+## [3.8.0] - 2027-01-01
+
+- Store sourced research, preferences and published topics with local vector search
+
+## [3.7.0] - 2027-01-01
+
+- Ship a local-first Chrome companion with saved ideas and two-video comparisons
+
+## [3.6.0] - 2027-01-01
+
+- Create commercial scenarios, sponsor graphs, PDF kits and separate owner revenue reports
+
+## [3.5.0] - 2027-01-01
+
+- Map regional charts, local translations, first sightings and Trends CSV data
+
+## [3.4.0] - 2027-01-01
+
+- Persist issued predictions and compare calibrated accuracy and drift
+
+## [3.3.0] - 2027-01-01
+
+- Compare phone-scale thumbnail versions, OCR, visual focus and detected objects
+
+## [3.2.0] - 2027-01-01
+
+- Analyze chapters, openings, pacing, repetition and searchable transcript moments
+
+## [3.1.0] - 2027-01-01
+
+- Track public live schedules, possible clashes, alerts and replay growth
 
 ### Added
 
@@ -17,6 +55,66 @@ All notable changes to TubeScout are documented in this file.
 - `--tz` / MCP `tz` accepts only IANA timezone names
 - MCP `channel_live` is read-only and does not accept filesystem or database paths
 - Concurrent viewer counts and chat stats are omitted because they are not public through this path
+
+## [3.0.0] - 2026-12-31
+
+- Deliver a daily creator agent, printable brief, MCP guidance and optional local generation
+
+## [2.7.0] - 2026-12-31
+
+- Add workspace sync, PostgreSQL replication, Redis caching, recovery and live diagnostics
+
+## [2.6.0] - 2026-12-31
+
+- Track creative experiments with age-matched controls, CTR intervals and repeat winners
+
+## [2.5.0] - 2026-12-31
+
+- Group cross-video feedback into weekly sentiment, requests and FAQ episode briefs
+
+## [2.4.0] - 2026-12-31
+
+- Report weekly rival changes, observed edit effects, sponsorships and synchronized topics
+
+## [2.3.0] - 2026-12-31
+
+- Visualize channel history with a rotating topic galaxy, replay, heatmap and flow dashboard
+
+## [2.2.0] - 2026-12-31
+
+- Add strategy copilot, channel diagnostics, upload scenarios and content calendars
+
+## [2.1.0] - 2026-12-31
+
+- Forecast seven-day views with rolling backtests, revival and supply signals
+
+## [2.0.0] - 2026-12-29
+
+- Introduce private owner analytics, Studio CTR comparisons and scheduled intelligence briefs
+
+## [1.6.0] - 2026-12-29
+
+- Add official channel imports, verified retention backups and package publishing workflows
+
+## [1.5.0] - 2026-12-29
+
+- Ship a trilingual installable dashboard, research API, durable jobs and batch MCP
+
+## [1.4.0] - 2026-12-29
+
+- Explore channel networks, rival recommendations and question demand
+
+## [1.3.0] - 2026-12-29
+
+- Add creator lab, breakout comparisons, series drafts and timed clip suggestions
+
+## [1.2.0] - 2026-12-29
+
+- Map weekly topic diffusion and multilingual opportunities
+
+## [1.1.0] - 2026-12-29
+
+- Track launch curves, small-channel breakouts and video battles
 
 ## [1.0.0] - 2026-12-29
 

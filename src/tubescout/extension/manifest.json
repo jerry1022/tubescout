@@ -1,0 +1,11 @@
+{
+ "manifest_version":3,
+ "name":"TubeScout Companion",
+ "version":"3.7.0",
+ "description":"View locally observed metrics on YouTube and bookmark research ideas.",
+ "permissions":["storage"],
+ "host_permissions":["http://127.0.0.1/*"],
+ "background":{"service_worker":"worker.js"},
+ "content_scripts":[{"matches":["https://www.youtube.com/*"],"js":["panel.js"]}],
+ "action":{"default_popup":"saved.html","default_title":"TubeScout · Saved"}
+}

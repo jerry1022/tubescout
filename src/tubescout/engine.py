@@ -172,8 +172,42 @@ class YoutubeEngine:
         self._urlopen_injected = urlopen is not None
         self._urlopen = urlopen or urllib.request.urlopen
 
+    def _official_channel(self, parsed, limit):
+        match = {"id": parsed.channel_id} if parsed.channel_id else {"forHandle": parsed.handle}
+        if not any(match.values()):
+            raise EngineError("Official mode requires a handle or channel ID")
+        data = self._api_get("channels", {"part": "snippet,statistics,contentDetails", **match})
+        if not data.get("items"):
+            raise EngineError("Channel not found")
+        item = data["items"][0]
+        meta = item["snippet"]
+        stats = item.get("statistics", {})
+        playlist = item["contentDetails"]["relatedPlaylists"]["uploads"]
+        page = self._api_get("playlistItems", {
+            "part": "contentDetails", "playlistId": playlist, "maxResults": str(min(50, limit * 2))
+        })
+        ids = [entry["contentDetails"]["videoId"] for entry in page.get("items", [])]
+        details = self._lookup_api_stats(ids)
+        if ids and not details:
+            raise EngineError("Upload statistics unavailable")
+        channel = ChannelStats(
+            item["id"], meta["title"], parsed.handle or _normalize_handle(meta.get("customUrl")),
+            "https://www.youtube.com/channel/" + item["id"],
+            None if stats.get("hiddenSubscriberCount") else _safe_int(stats.get("subscriberCount")),
+            meta.get("description"),
+        )
+        for vid, row in details.items():
+            short = 0 < (row.get("duration_seconds") or 0) <= 60
+            group = channel.shorts if short else channel.long_form
+            if len(group) < limit:
+                group.append(VideoMetrics(video_id=vid, url=f"https://www.youtube.com/watch?v={vid}",
+                                          content_type="short" if short else "long", **row))
+        return enrich_channel_stats(channel)
+
     def fetch_channel(self, target: str, limit: int = 12) -> ChannelStats:
         parsed = validate_youtube_target(target)
+        if os.getenv("TUBESCOUT_SOURCE") == "official":
+            return self._official_channel(parsed, _clamp_limit(limit))
         channel_url = self._resolve_channel_url(parsed)
         limit = _clamp_limit(limit)
 
@@ -762,6 +796,7 @@ class YoutubeEngine:
                     like_count=_safe_int(entry.get("like_count")),
                     comment_count=_safe_int(entry.get("comment_count")),
                     duration_seconds=duration,
+                    published_at=_iso_from_timestamp(_safe_int(entry.get("timestamp"))),
                     upload_date=_normalize_date(entry.get("upload_date") or entry.get("release_date"))
                     or _date_from_timestamp(entry.get("timestamp") or entry.get("release_timestamp")),
                     channel_id=entry.get("channel_id"),
@@ -800,7 +835,7 @@ class YoutubeEngine:
     def _fill_from_rss(self, channel_id: str | None, videos: list[VideoMetrics]) -> None:
         if not channel_id or not CHANNEL_ID_RE.fullmatch(channel_id):
             return
-        if not any(video.view_count is None or video.upload_date is None for video in videos):
+        if not any(v.view_count is None or v.upload_date is None or not v.published_at for v in videos):
             return
         rss_url = f"https://{YOUTUBE_RSS_HOST}/feeds/videos.xml?channel_id={channel_id}"
         parsed = urllib.parse.urlparse(rss_url)
@@ -827,6 +862,7 @@ class YoutubeEngine:
             link_match = RSS_LINK_RE.search(block)
             by_id[video_id_match.group(1)] = {
                 "view_count": _safe_int(views_match.group(1) if views_match else None),
+                "published_at": published_match.group(1) if published_match else None,
                 "upload_date": _normalize_date(published_match.group(1)[:10] if published_match else None),
                 "url": link_match.group(1) if link_match else None,
             }
@@ -836,6 +872,7 @@ class YoutubeEngine:
                 continue
             if video.view_count is None and extra.get("view_count") is not None:
                 video.view_count = extra["view_count"]
+            video.published_at = video.published_at or extra.get("published_at")
             if video.upload_date is None and extra.get("upload_date"):
                 video.upload_date = extra["upload_date"]
             href = extra.get("url") or ""
@@ -891,6 +928,7 @@ class YoutubeEngine:
                     title=str(snippet.get("title") or video_id),
                     url=f"https://www.youtube.com/watch?v={video_id}",
                     content_type="long",
+                    published_at=snippet.get("publishedAt"),
                     upload_date=_normalize_date((snippet.get("publishedAt") or "")[:10]),
                     channel_id=snippet.get("channelId"),
                     channel_title=snippet.get("channelTitle"),
@@ -926,6 +964,7 @@ class YoutubeEngine:
                         "like_count": _safe_int(statistics.get("likeCount")),
                         "comment_count": _safe_int(statistics.get("commentCount")),
                         "duration_seconds": duration,
+                        "published_at": snippet.get("publishedAt"),
                         "upload_date": _normalize_date((snippet.get("publishedAt") or "")[:10]),
                         "channel_id": snippet.get("channelId"),
                         "channel_title": snippet.get("channelTitle"),
@@ -935,6 +974,22 @@ class YoutubeEngine:
         return results
 
     def _api_get(self, endpoint: str, params: dict[str, str]) -> dict[str, Any]:
+        import time
+
+        from tubescout.operations import metric
+
+        start = time.perf_counter()
+        error = None
+        try:
+            return self._request_api(endpoint, params)
+        except Exception as exc:
+            error = type(exc).__name__
+            raise
+        finally:
+            if self._api_key:
+                metric("youtube", endpoint, start, error)
+
+    def _request_api(self, endpoint: str, params: dict[str, str]) -> dict[str, Any]:
         if not self._api_key:
             raise EngineError("YouTube API key is not configured.")
         query = dict(params)
@@ -1205,6 +1260,7 @@ def _stats_from_ytdlp(info: dict[str, Any]) -> dict[str, Any]:
         "like_count": _safe_int(info.get("like_count")),
         "comment_count": _safe_int(info.get("comment_count")),
         "duration_seconds": _safe_int(info.get("duration")),
+        "published_at": _iso_from_timestamp(_safe_int(info.get("timestamp"))),
         "upload_date": _normalize_date(info.get("upload_date")),
         "channel_id": info.get("channel_id"),
         "channel_title": info.get("channel") or info.get("uploader"),
@@ -1213,6 +1269,7 @@ def _stats_from_ytdlp(info: dict[str, Any]) -> dict[str, Any]:
 
 
 def _apply_stats(video: VideoMetrics, stats: dict[str, Any]) -> None:
+    video.published_at = stats.get("published_at") or video.published_at
     if stats.get("title"):
         video.title = str(stats["title"])
     for field in ("view_count", "like_count", "comment_count", "duration_seconds"):
