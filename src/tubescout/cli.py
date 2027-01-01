@@ -973,3 +973,28 @@ def vision(video: str, db: str | None = None, lang: str = "eng", html: str | Non
         typer.echo(dumps(inspect(video, db, lang, html, channel, detector, labels)))
     except (ValueError, OSError, RuntimeError) as exc:
         _fail(exc)
+
+
+@app.command()
+def ledger(targets: list[str], db: str | None = None, interval: int = typer.Option(0, min=0),
+           notify: str | None = None):
+    """Record near-day-one predictions and reconcile observed day-seven outcomes."""
+    from time import sleep
+
+    from tubescout.ledger import ledger as track
+    from tubescout.monitor import deliver
+
+    warned = set()
+    try:
+        while True:
+            report = track(targets, db)
+            typer.echo(dumps(report))
+            drift = {r["channel"] + " " + r["model"] for r in report["ranking"] if r["drift"]}
+            if notify and drift - warned:
+                deliver(notify, "Forecast drift · " + ", ".join(sorted(drift - warned)))
+            warned = drift
+            if not interval:
+                break
+            sleep(max(60, interval))
+    except (ValueError, RuntimeError, OSError) as exc:
+        _fail(exc)

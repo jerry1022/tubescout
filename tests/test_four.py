@@ -52,3 +52,27 @@ def test_vision(tmp_path, monkeypatch):
         monkeypatch.setattr(vision, "fetch_https_bytes", lambda *args, stream=stream, **kw: stream.getvalue())
         data = vision.vision("short000001", tmp_path / "db", html=out if i == "red" else None)
     assert data["versions"] == 2 and out.read_text().count("<img") == 2
+
+
+def test_ledger(tmp_path, monkeypatch):
+    from tubescout import ledger
+
+    db = tmp_path / "l"
+    r = dict(
+        channel="@demo",
+        video="v",
+        kind="long",
+        at=86400,
+        due=604800,
+        views24=100,
+        prediction=dict(expected=200),
+        end=None,
+    )
+    monkeypatch.setattr(ledger, "forecast", lambda *_: {"launches": [r]})
+    ledger.ledger(["@demo"], db, 86400)
+    r["prediction"]["expected"] = 999
+    ledger.ledger(["@demo"], db, 86500)
+    r.update(end=604800, actual=200)
+    data = ledger.ledger(["@demo"], db, 604801)
+    assert len(data["records"]) == 1 and data["ranking"][0]["median_error_pct"] == 0
+    assert "999" not in data["records"][0]["models"]
