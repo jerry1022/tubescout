@@ -76,3 +76,18 @@ def test_ledger(tmp_path, monkeypatch):
     data = ledger.ledger(["@demo"], db, 604801)
     assert len(data["records"]) == 1 and data["ranking"][0]["median_error_pct"] == 0
     assert "999" not in data["records"][0]["models"]
+
+
+def test_market(tmp_path):
+    from tubescout.markets import market
+
+    source = tmp_path / "chart.csv"
+    source.write_text(
+        "region,video_id,title,date\nUS,1,AI News,2026-01-01\nUS,2,AI Art,2026-01-02\nTW,3,AI </script>,2026-01-04"
+    )
+    out = tmp_path / "map.html"
+    trends = tmp_path / "trends.csv"
+    trends.write_text("Week,AI\n1,40\n2,50")
+    result = market(tmp_path / "db", ["TW", "US"], source, trends, html=out)
+    assert result["topics"][0]["lag_days"] == 3 and result["trends"]["AI"]["change"] == 10
+    assert "AI </script>" not in out.read_text()

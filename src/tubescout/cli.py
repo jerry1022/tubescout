@@ -998,3 +998,15 @@ def ledger(targets: list[str], db: str | None = None, interval: int = typer.Opti
             sleep(max(60, interval))
     except (ValueError, RuntimeError, OSError) as exc:
         _fail(exc)
+
+
+@app.command()
+def markets(region: list[str] | None = None, source: str | None = None, trends: str | None = None,
+            model: str | None = None, html: str | None = None, db: str | None = None):
+    """Compare regional mostPopular charts or import a CSV. TW must be included."""
+    from tubescout.markets import market
+
+    try:
+        typer.echo(dumps(market(db, region, source, trends, model, html)))
+    except (ValueError, KeyError, RuntimeError, OSError) as exc:
+        _fail(exc)

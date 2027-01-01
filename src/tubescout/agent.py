@@ -89,14 +89,14 @@ def instruction(data):
     )
 
 
-def local_model(model, data):
+def local_model(model, data, *, task=instruction):
     if not re.fullmatch(r"[a-zA-Z0-9._:/-]{1,100}", model):
         raise ValueError("Invalid local model name")
     with closing(HTTPConnection("127.0.0.1", 11434, timeout=180)) as conn:
         conn.request(
             "POST",
             "/api/generate",
-            body=json.dumps(dict(model=model, prompt=instruction(data), stream=False)),
+            body=json.dumps(dict(model=model, prompt=task(data), stream=False)),
             headers={"Content-Type": "application/json"},
         )
         res = conn.getresponse()

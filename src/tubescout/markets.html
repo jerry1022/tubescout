@@ -1,0 +1,25 @@
+<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TubeScout · Markets</title><style>
+body{margin:3% auto;padding:0 3%;max-width:1050px;background:#0d202b;color:#edf5ec;font:16px/1.6 system-ui}
+svg{background:#122c3a;width:100%;border-radius:24px;margin:14px auto}button{padding:10px 16px;background:#234759;color:white;border:none;margin:5px;border-radius:18px;cursor:pointer}button.active{background:#bde995;color:#102d26}
+circle{cursor:pointer;stroke:#0c2b35;stroke-width:2}section{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:18px}
+li{border-bottom:1px solid #2c4d55;padding:8px}small{color:#9ec8ca}</style>
+<h1>TubeScout　/　市場雷達</h1><small>區域榜單樣本 · 數字為首次觀測日差 · 地圖 Natural Earth</small>
+<svg viewBox="0 0 1080 540"><path d="LAND_PATH" fill="#325461"/></svg><nav></nav>
+<section><article><h2></h2><ol></ol></article><article><h3>海外題材 · 海外 / 台灣 / 日差</h3><ul></ul></article></section>
+<script>
+const data=MARKET_DATA,$=q=>document.querySelector(q),controls=[];
+function choose(region){
+ $('h2').textContent=region;$('ol').replaceChildren();
+ for(let text of data.markets[region].titles){let li=document.createElement('li');li.textContent=text;$('ol').append(li)}
+ for(let [r,b,c] of controls){b.classList.toggle('active',r===region);c.setAttribute('fill',r===region?'#bde995':'#f49f79')}
+}
+for(const [r,m] of Object.entries(data.markets)){
+ let button=document.createElement('button'),c=document.createElementNS($('svg').namespaceURI,'circle'),[x,y]=m.location;
+ button.textContent=r;button.onclick=c.onclick=()=>choose(r);
+ c.setAttribute('cx',3*(x+180));c.setAttribute('cy',3*(90-y));c.setAttribute('r',9);
+ $('nav').append(button);$('svg').append(c);controls.push([r,button,c])
+}
+for(const s of data.topics){let li=document.createElement('li');li.textContent=s.topic+' · '+s.overseas+' / '+s.taiwan+' / '+(s.lag_days??'—');$('ul').append(li)}
+choose('TW')
+</script></html>
