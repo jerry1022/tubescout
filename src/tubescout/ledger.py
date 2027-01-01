@@ -8,12 +8,13 @@ from time import time
 
 from tubescout.forecast import forecast
 from tubescout.storage import connect, resolve_db_path
+from tubescout.studio import channel_key
 
 
 def ledger(targets, db=None, now=None):
     now = time() if now is None else now
     rows = forecast(targets, db)["launches"]
-    keys = {r["channel"] for r in rows}
+    keys = {channel_key(t) for t in targets}
     with closing(connect(resolve_db_path(db))) as con, con:
         con.execute("""CREATE TABLE IF NOT EXISTS predictions(channel TEXT,video TEXT,kind TEXT,issued REAL,
             due REAL,input TEXT,models TEXT, PRIMARY KEY(channel,video))""")

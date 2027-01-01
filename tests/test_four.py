@@ -202,3 +202,43 @@ def test_crew(tmp_path, monkeypatch):
     crew.render(data, out)
     assert "<script>" not in out.read_text()
     assert not crew.plan(["@demo"], "AI", db=db, private=False)["preferences"]
+
+
+def test_calendar_export(monkeypatch, tmp_path):
+    from contextlib import nullcontext
+    from types import SimpleNamespace
+
+    from tubescout.production import board, grant, schedule
+
+    db = tmp_path / "d"
+    credential = grant("ed", "editor", db)
+    board(db, credential, dict(title="企劃", due="2027-01-05"))
+    ids = []
+
+    def post(url, params, json, **kwargs):
+        assert url.startswith("https://www.googleapis.com/calendar/") and params["sendUpdates"] == "none"
+        assert json["end"]["date"] == "2027-01-06"
+        ids.append(json["id"])
+        return SimpleNamespace(status_code=201 if len(ids) == 1 else 409)
+
+    def auth(path, calendar_access):
+        assert calendar_access
+        return nullcontext(SimpleNamespace(post=post))
+
+    monkeypatch.setattr("tubescout.owner.authorize", auth)
+    for _ in range(2):
+        assert schedule(db, client="fixture") == 1
+    assert ids[0] == ids[1]
+
+
+def test_library_private(tmp_path):
+    from tests.helpers import sample_channel
+    from tubescout.crew import plan
+    from tubescout.library import memory
+    from tubescout.storage import save_snapshot
+
+    db = tmp_path / "d"
+    save_snapshot(sample_channel(), db)
+    memory("preference", "do not share", db=db)
+    data = plan(["@demo"], "photo", db=db, private=False)
+    assert "do not share" not in str(data) and len(memory(db=db)) == 1

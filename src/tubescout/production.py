@@ -2,6 +2,7 @@
 
 import hashlib
 import secrets
+import sqlite3
 from contextlib import closing
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
@@ -16,6 +17,10 @@ STAGES = ["idea", "script", "shoot", "edit", "published"]
 
 def upgrade(db):
     path = resolve_db_path(db)
+    if path.is_file():
+        with closing(sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True)) as reader:
+            if reader.execute("PRAGMA user_version").fetchone()[0] > 1:
+                raise ValueError("Newer database version")
     with closing(connect(path)) as con, con:
         version = con.execute("PRAGMA user_version").fetchone()[0]
         if version > 1:

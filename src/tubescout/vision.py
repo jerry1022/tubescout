@@ -35,8 +35,16 @@ def features(payload, lang="eng", detector=None, labels=None):
         result["focus_xy"] = (
             [round(m["m10"] / m["m00"] / 640, 2), round(m["m01"] / m["m00"] / 360, 2)] if m["m00"] else None
         )
-        for name, kind in [("frontalface_default", "face"), ("eye", "eye"), ("fullbody", "person"), ("catface", "cat")]:
-            cascade = cv2.CascadeClassifier(cv2.data.haarcascades + "haarcascade_" + name + ".xml")
+        for name, kind in [
+            ("frontalface_default", "face"),
+            ("eye", "eye"),
+            ("fullbody", "person"),
+            ("frontalcatface", "cat"),
+        ]:
+            xml = Path(cv2.data.haarcascades) / f"haarcascade_{name}.xml"
+            if not xml.is_file():
+                continue
+            cascade = cv2.CascadeClassifier(str(xml))
             if cascade.empty():
                 continue
             boxes = cascade.detectMultiScale(gray, 1.15, 5, minSize=(18, 18))

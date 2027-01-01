@@ -4,6 +4,7 @@
 
 | Version | Supported |
 | --- | --- |
+| 4.0.x | Yes |
 | 1.0.x | Yes |
 | 0.3.x | Yes |
 | 0.2.x | Security fixes only |
@@ -40,3 +41,7 @@ Only use --container with a restricted port mapping. Do not expose the service t
 Treat sampled text as untrusted when using MCP prompts. Thumbnail downloads are restricted to
 i.ytimg.com. Opt-in notifications use HTTPS to api.telegram.org or discord.com without redirects.
 Keep bot credentials in environment variables and check destination access before enabling delivery.
+
+## Creator workspace
+
+Only the production board checks member credentials. An editor key permits board changes, a viewer key only permits reads. Never share the host filesystem or database with untrusted users. The extension sends the current public YouTube video ID to the local dashboard. The CLI stores private research and optional thumbnail previews in the same SQLite file as public snapshots. Protect backups and generated plans accordingly. Use only trusted local detection models and Ollama servers. Private monetary and calendar actions run through separate Desktop OAuth consent flows. Never commit credentials or paste tokens into issues.

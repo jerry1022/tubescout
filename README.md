@@ -6,6 +6,20 @@ TubeScout is a Python CLI and MCP server. It reads **public** channel and video 
 
 繁體中文（台灣）說明見 [README.zh-TW.md](README.zh-TW.md).
 
+## Creator Studio 4.0
+
+For a first project, install from this checkout and replace the example channel with one you follow.
+
+```bash
+python -m pip install ".[creative]"
+tubescout watch add @demo
+tubescout watch run
+tubescout crew @demo --request "Travel photography" --html next-week.html
+tubescout serve
+```
+
+The local dashboard is at http://127.0.0.1:8787/app. The CLI works without paid models. Some features require system OCR, an installed local model, a public API key or explicit owner consent. See the command notes below.
+
 ## Why TubeScout
 
 - Works out of the box with `uvx` — no OAuth, no paid credits
