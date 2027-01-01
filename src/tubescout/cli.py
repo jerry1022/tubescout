@@ -1042,7 +1042,7 @@ def revenue(client: str, start: str, end: str):
 
 
 @app.command()
-def library(action: str = "list", text: str = "", video: str | None = None, model: str | None = None,
+def library(action: str = typer.Argument("list"), text: str = "", video: str | None = None, model: str | None = None,
             db: str | None = None):
     """Save ideas, preferences, published topics and research, or search across saved notes."""
     from tubescout.library import memory
