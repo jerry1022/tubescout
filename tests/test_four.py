@@ -23,3 +23,16 @@ def test_broadcast(tmp_path, monkeypatch):
     data = broadcast(["@one", "@two"], db, ics=out)
     assert data["possible_overlap"] and "BEGIN:VEVENT" in out.read_text()
     assert not broadcast(["@one"], db)["started"]
+
+
+def test_story(monkeypatch):
+    from types import SimpleNamespace
+
+    from tubescout.models import TranscriptSegment
+    from tubescout.story import story
+
+    cues = [TranscriptSegment(i, i + 10, s) for i, s in [(0, "How to edit?"), (10, "How to edit?"), (55, "Next audio")]]
+    monkeypatch.setattr("tubescout.story.video_transcript", lambda _: SimpleNamespace(segments=cues))
+    data = story(["a", "b"], "音效")
+    assert len(data["matches"]) == 2 and data["matches"][0]["start"] == 55
+    assert data["videos"]["a"]["chapters"][0]["repeated"] == 1

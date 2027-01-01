@@ -950,3 +950,14 @@ def broadcasts(targets: list[str], db: str | None = None, tz: str = "UTC", ics: 
             sleep(max(60, interval))
     except (ValueError, OSError, RuntimeError) as exc:
         _fail(exc)
+
+
+@app.command()
+def story(videos: list[str], query: str = "", model: str | None = None):
+    """Chapter captions and find relevant moments. --model selects a local Ollama embedding model."""
+    from tubescout.story import story as analyze
+
+    try:
+        typer.echo(dumps(analyze(videos, query, model)))
+    except (ValueError, RuntimeError, OSError) as exc:
+        _fail(exc)

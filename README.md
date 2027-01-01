@@ -367,3 +367,5 @@ Open /brief for a printable daily memo or use `tubescout agent` for public watch
 With 20 or more matched observations, breakout_share_pct reports the share of observed growth multiples that would take the current video to twice the historical day-seven median. This scenario frequency is not a calibrated probability.
 
 Run tubescout broadcasts @demo @rival --ics live.ics for public stream and premiere comparisons. Missing durations use a one-hour scheduling assumption. Run separately with --interval 300 --notify telegram to monitor transitions. Notifications are opt-in.
+
+Use tubescout story VIDEO_ID VIDEO_ID --query audio for timestamped chapter search. Local fallback uses title terms and aliases. Set --model to a locally installed Ollama embedding model for semantic search. Opening cues and text density are proxies. MCP story_editor evaluates captions using your connected model.
