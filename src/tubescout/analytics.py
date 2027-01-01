@@ -3,12 +3,16 @@
 from __future__ import annotations
 
 import re
-from datetime import datetime
+from datetime import datetime, timezone
 from statistics import median
+from zoneinfo import ZoneInfo
 
 from tubescout.models import (
+    ChannelLiveResult,
     ChannelStats,
     HashtagCount,
+    LiveScheduleBucket,
+    LiveStreamItem,
     PlaylistSequenceInsight,
     PlaylistVideo,
     TypeStats,
@@ -212,3 +216,142 @@ def playlist_sequence_insight(items: list[PlaylistVideo]) -> PlaylistSequenceIns
         trend=trend,  # type: ignore[arg-type]
         note=PLAYLIST_INSIGHT_NOTE,
     )
+
+
+LIVE_SAMPLE_NOTE = (
+    "Live and premiere analytics use public /streams metadata only. "
+    "Concurrent viewer counts, live chat, Super Chat, and YouTube Studio metrics "
+    "are not available through this path."
+)
+WEEKDAY_NAMES = {
+    1: "Monday",
+    2: "Tuesday",
+    3: "Wednesday",
+    4: "Thursday",
+    5: "Friday",
+    6: "Saturday",
+    7: "Sunday",
+}
+SCHEDULE_MIN_SAMPLES = 2
+
+
+def classify_live_status(
+    *,
+    live_status: str | None = None,
+    was_live: bool | None = None,
+    is_live: bool | None = None,
+    release_timestamp: int | None = None,
+    now: datetime | None = None,
+) -> str:
+    """Classify a public stream as upcoming, live now, past live, or unknown."""
+    status = (live_status or "").strip().lower()
+    if status == "is_live" or is_live is True:
+        return "live_now"
+    if status == "is_upcoming":
+        return "upcoming"
+    if status in {"was_live", "post_live"} or was_live is True:
+        return "past_live"
+    if release_timestamp is not None and release_timestamp > 0 and was_live is not True:
+        current = now or datetime.now(timezone.utc)
+        try:
+            scheduled = datetime.fromtimestamp(release_timestamp, tz=timezone.utc)
+        except (OverflowError, OSError, ValueError):
+            scheduled = None
+        if scheduled is not None and scheduled > current and is_live is not True:
+            return "upcoming"
+    return "unknown"
+
+
+def apply_live_outlier_scores(streams: list[LiveStreamItem], past_median: float | None) -> None:
+    for item in streams:
+        item.outlier_score = outlier_score(item.view_count, past_median)
+
+
+def stream_event_datetime(item: LiveStreamItem, tz_name: str) -> datetime | None:
+    """Return the stream's public start/publish instant in the requested timezone."""
+    stamp = item.timestamp or item.release_timestamp
+    if stamp is not None and stamp > 0:
+        try:
+            instant = datetime.fromtimestamp(stamp, tz=timezone.utc)
+        except (OverflowError, OSError, ValueError):
+            instant = None
+        if instant is not None:
+            return instant.astimezone(ZoneInfo(tz_name))
+    parsed = parse_upload_date(item.upload_date)
+    if parsed is None:
+        return None
+    return parsed.replace(tzinfo=ZoneInfo(tz_name))
+
+
+def summarize_live_schedule(
+    streams: list[LiveStreamItem],
+    tz_name: str,
+) -> tuple[
+    LiveScheduleBucket | None,
+    LiveScheduleBucket | None,
+    list[LiveScheduleBucket],
+    list[LiveScheduleBucket],
+]:
+    """Rank past-stream weekdays and hours by median public views."""
+    weekday_views: dict[int, list[int]] = {}
+    hour_views: dict[int, list[int]] = {}
+    for item in streams:
+        if item.status != "past_live" or item.view_count is None:
+            continue
+        instant = stream_event_datetime(item, tz_name)
+        if instant is None:
+            continue
+        weekday_views.setdefault(instant.isoweekday(), []).append(item.view_count)
+        if item.timestamp or item.release_timestamp:
+            hour_views.setdefault(instant.hour, []).append(item.view_count)
+
+    weekdays = [
+        LiveScheduleBucket(
+            key=day,
+            count=len(values),
+            median_views=numeric_median(values),
+            name=WEEKDAY_NAMES.get(day),
+        )
+        for day, values in weekday_views.items()
+    ]
+    weekdays.sort(key=lambda row: (-(row.median_views or 0.0), row.key))
+    hours = [
+        LiveScheduleBucket(key=hour, count=len(values), median_views=numeric_median(values))
+        for hour, values in hour_views.items()
+    ]
+    hours.sort(key=lambda row: (-(row.median_views or 0.0), row.key))
+    best_weekday = next((row for row in weekdays if row.count >= SCHEDULE_MIN_SAMPLES), None)
+    best_hour = next((row for row in hours if row.count >= SCHEDULE_MIN_SAMPLES), None)
+    return best_weekday, best_hour, weekdays, hours
+
+
+def enrich_channel_live(
+    result: ChannelLiveResult,
+    *,
+    regular_upload_median_views: float | None = None,
+) -> ChannelLiveResult:
+    past = [item for item in result.streams if item.status == "past_live"]
+    result.sampled_count = len(result.streams)
+    result.upcoming_count = sum(1 for item in result.streams if item.status == "upcoming")
+    result.live_now_count = sum(1 for item in result.streams if item.status == "live_now")
+    result.past_live_count = len(past)
+    result.unknown_count = sum(1 for item in result.streams if item.status == "unknown")
+    result.past_live_median_views = numeric_median([item.view_count for item in past])
+    result.regular_upload_median_views = regular_upload_median_views
+    if (
+        result.past_live_median_views is not None
+        and regular_upload_median_views is not None
+        and regular_upload_median_views > 0
+    ):
+        result.past_vs_regular_ratio = round(
+            result.past_live_median_views / regular_upload_median_views, 2
+        )
+    else:
+        result.past_vs_regular_ratio = None
+    apply_live_outlier_scores(result.streams, result.past_live_median_views)
+    best_weekday, best_hour, weekdays, hours = summarize_live_schedule(result.streams, result.tz)
+    result.best_weekday = best_weekday
+    result.best_hour = best_hour
+    result.weekdays = weekdays
+    result.hours = hours
+    return result

@@ -43,6 +43,7 @@ def test_mcp_tool_registration_and_execution(
                 "search_suggest",
                 "hashtag_videos",
                 "playlist_videos",
+                "channel_live",
             }
             by_name = {tool.name: tool for tool in tools}
             for name in (
@@ -62,6 +63,7 @@ def test_mcp_tool_registration_and_execution(
                 "search_suggest",
                 "hashtag_videos",
                 "playlist_videos",
+                "channel_live",
             ):
                 annotations = by_name[name].annotations
                 assert annotations is not None
@@ -190,5 +192,22 @@ def test_mcp_tool_registration_and_execution(
                 "flat",
                 "insufficient",
             }
+
+            live_schema = (
+                getattr(by_name["channel_live"], "input_schema", None)
+                or getattr(by_name["channel_live"], "inputSchema", None)
+                or {}
+            )
+            live_props = live_schema.get("properties") or {}
+            assert "db_path" not in live_props
+            assert "path" not in live_props
+            assert "db" not in live_props
+
+            live = await client.call_tool("channel_live", {"target": "@demo", "limit": 10, "tz": "UTC"})
+            assert live.data["handle"] == "@demo"
+            assert live.data["streams"]
+            assert live.data["summary"]["past_live_count"] >= 1
+            assert "concurrent_viewers" not in live.data
+            assert all("concurrent_view_count" not in item for item in live.data["streams"])
 
     asyncio.run(_run())
