@@ -165,7 +165,7 @@ args = ["--from", "git+https://github.com/jerry1022/tubescout.git", "tubescout",
 
 TubeScout 只能看到**公開**中繼資料。
 
-- 無法取得 YouTube 工作室的私人數據：點閱率、曝光次數、續看率曲線、流量來源、收益，或 Shorts 的觀看／滑過比例。
+- 公開資料不含私人指標。擁有者可匯入 CTR，授權 Analytics 後可查流量來源、單片留存及另行授權的收益。無法由公開資料推斷 Shorts 滑過比例。
 - 公開數字可能延遲、被四捨五入，或在影片改為私人／地區限制時消失。
 - Shorts 與長影片會優先使用頻道的 Shorts／影片分頁，再輔以網址與片長判斷（目前 Shorts 最長 3 分鐘），仍可能有例外。
 - 搜尋結果的爆發分數是相對於**這次搜尋結果**中同類型的中位數，不是該頻道完整歷史。
@@ -301,6 +301,16 @@ uv run tubescout export @mychannel @rival -o report.xlsx
 | agent --refresh --at 00:00 | 常駐執行，每天台灣時間早上八點產生情報。另加 --model 名稱可使用本機 Ollama。 |
 
 未啟用模型時使用範本。昨日結果是按歷史觀測重建的回測。無法從公開資訊斷定推薦原因或區分所有刪除與私人影片。同步、備份、PostgreSQL 公開快照鏡像、Redis 快取和診斷皆需自行啟用。私人分析不加入情報。預設不發送通知。
+
+## 5.0 創作工作台
+
+啟動 `tubescout serve`，前往 http://127.0.0.1:8787/creator 。空資料庫可試用示範，或在 /app 加入追蹤。同步按快照編號增量載入，清理或還原資料庫後請重整。離線只快取介面與示範。品牌、負責人與標題改版紀錄存在此瀏覽器，權限另由 /board 管理。
+
+- 按 Ctrl / Cmd + K 查詢本機樣本或切換工具。地區只比對文字。戰情室按最近兩次不同時間的觀測換算日增量。頻道取樣範圍可能不同。流量回放加總各片最後已知觀看，年度匯出按 UTC 年內首次與末次觀測差計算。
+- 用 `tubescout lab @demo --idea 旅遊 --video VIDEO_ID` 的 JSON 補充開場和已儲存的縮圖指標。用 owner 單片 JSON、影片秒數與 SRT 或 VTT 比對留存。這些檔案只在分頁讀取。
+- `tubescout shorts 自有影片.mp4 字幕.srt cuts --count 2` 需要支援 libass、libx264 的 FFmpeg 與中文字型。置中裁切並燒錄字幕，輸出 15–60 秒直式影片，請檢查構圖。有安裝本機 Ollama 模型可加 `--model 模型名` 選片，或用 `tubescout screenplay "主題" 模型名` 寫逐字稿。
+- 用 `tubescout daily --at 00:00 --refresh --backup ./private --model 模型名` 常駐執行每日 UTC 摘要及備份。省略模型可輸出 JSON。備份不自動刪除。用 `tubescout vault before.db` 備份，停止服務後加 `--restore` 還原可信任的 SQLite，原資料會另存 .bak。
+- owner 預設只授權當次。選用 `--profile 名稱` 會透過 keyring 保存更新憑證，請使用可信任的作業系統鑰匙圈，不同帳號分開命名。解除連結時請撤銷 Google 授權並刪除鑰匙圈內的 TubeScout 項目。
 
 ## 4.0 製作工作室
 

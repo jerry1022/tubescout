@@ -12,7 +12,7 @@ from tubescout.models import TranscriptSegment
 
 PREFERRED_FORMATS = ("json3", "srv3", "srv1", "srv2", "vtt", "ttml", "srt")
 VTT_TS_RE = re.compile(
-    r"(?:(\d{2}):)?(\d{2}):(\d{2})[.](\d{3})\s+-->\s+(?:(\d{2}):)?(\d{2}):(\d{2})[.](\d{3})"
+    r"(?:(\d{2}):)?(\d{2}):(\d{2})[.,](\d{3})\s+-->\s+(?:(\d{2}):)?(\d{2}):(\d{2})[.,](\d{3})"
 )
 TAG_RE = re.compile(r"<[^>]+>")
 FORBIDDEN_XML_RE = re.compile(rb"<!DOCTYPE|<!ENTITY", re.IGNORECASE)

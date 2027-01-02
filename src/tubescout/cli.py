@@ -742,7 +742,7 @@ def maintain(days: int = 180, archive: str | None = None, apply: bool = False, d
 
 
 @app.command()
-def owner(client: str | None = None, csv: str | None = None, video: str | None = None,
+def owner(profile: str | None = None, client: str | None = None, csv: str | None = None, video: str | None = None,
           start: str | None = None, end: str | None = None):
     """Private Studio CSV and/or read-only OAuth reports. Never stored in snapshots."""
     from tubescout.owner import advice, authorize, reports, studio_csv
@@ -753,7 +753,7 @@ def owner(client: str | None = None, csv: str | None = None, video: str | None =
         clicks = studio_csv(csv) if csv else {}
         data = {}
         if client:
-            with authorize(client) as session:
+            with authorize(client, profile=profile) as session:
                 data = reports(session, start, end, video)
         typer.echo(dumps(dict(analytics=data, studio_ctr_pct=clicks, experiments=advice(data, clicks))))
     except (ValueError, OSError) as exc:
@@ -761,8 +761,10 @@ def owner(client: str | None = None, csv: str | None = None, video: str | None =
 
 
 @app.command()
-def daily(at: str | None = None, refresh: bool = False, prompt: bool = False, db: str | None = None):
+def daily(model: str | None = None, backup: str | None = None, at: str | None = None,
+          refresh: bool = False, prompt: bool = False, db: str | None = None):
     """Print once, or stay running with --at HH:MM (UTC). --refresh fetches the watchlist."""
+    import sqlite3
     from datetime import datetime, timezone
     from time import sleep
 
@@ -773,10 +775,22 @@ def daily(at: str | None = None, refresh: bool = False, prompt: bool = False, db
             if at:
                 sleep(delay(at, datetime.now(timezone.utc)))
             data = digest(db, refresh)
-            typer.echo(briefing(data) if prompt else dumps(data))
+            if backup:
+                from pathlib import Path
+
+                from tubescout.creator import clone
+                from tubescout.storage import resolve_db_path
+
+                clone(resolve_db_path(db), Path(backup) / datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%f.db"))
+            if model:
+                from tubescout.agent import local_model
+
+                typer.echo(local_model(model, data, task=briefing))
+            else:
+                typer.echo(briefing(data) if prompt else dumps(data))
             if not at:
                 break
-    except (ValueError, OSError) as exc:
+    except (ValueError, OSError, sqlite3.Error) as exc:
         _fail(exc)
 
 
@@ -1127,4 +1141,41 @@ def crew(targets: list[str], request: str = typer.Option(...), longs: int = 3, s
             render(data, html)
         typer.echo(dumps(data))
     except (ValueError, OSError, RuntimeError) as exc:
+        _fail(exc)
+
+
+@app.command()
+def shorts(source: str, captions: str, out: str, count: int = typer.Option(3,min=1,max=5), model: str | None=None):
+    """Cut owned local video with SRT/VTT captions. Optional Ollama model selects the first clip."""
+    from subprocess import CalledProcessError
+
+    from tubescout.creator import shorts as cut
+    try:
+        typer.echo(dumps(cut(source,captions,out,count,model)))
+    except (ValueError,OSError,CalledProcessError) as exc:
+        _fail(exc)
+
+
+@app.command()
+def screenplay(topic:str, model:str, audience:str="一般觀眾", minutes:int=5):
+    """Draft narration and shot list with a local Ollama model."""
+    from tubescout.agent import local_model
+    from tubescout.creator import script_prompt
+    try:
+        typer.echo(local_model(model,dict(topic=topic,audience=audience,minutes=minutes),task=script_prompt))
+    except (ValueError,OSError) as exc:
+        _fail(exc)
+
+
+@app.command()
+def vault(path:str, db:str|None=None, restore:bool=False):
+    """Create an online backup, or --restore a trusted backup while the server is stopped."""
+    import sqlite3
+
+    from tubescout.creator import clone
+    from tubescout.storage import resolve_db_path
+    try:
+        live=resolve_db_path(db)
+        typer.echo(clone(path,live,True) if restore else clone(live,path))
+    except (OSError,ValueError,sqlite3.Error) as exc:
         _fail(exc)

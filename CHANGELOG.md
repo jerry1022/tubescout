@@ -2,6 +2,12 @@
 
 All notable changes to TubeScout are documented in this file.
 
+## 5.0.0
+
+- Add a mobile creator workspace with incremental sample sync, planning, retention alignment, title trials, 3D exploration and annual exports.
+- Cut captioned Shorts from owned media, draft screenplays locally and extend scheduled reports with Ollama and SQLite backups.
+- Add opt-in owner credential refresh, SRT comma support and Chromium extension and offline UI tests.
+
 ## [4.0.0] - 2027-01-01
 
 - Orchestrate eight creative roles with provenance, local memory and printable production plans

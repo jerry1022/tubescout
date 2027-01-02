@@ -4,6 +4,7 @@
 
 | Version | Supported |
 | --- | --- |
+| 5.0.x | Yes |
 | 4.0.x | Yes |
 | 1.0.x | Yes |
 | 0.3.x | Yes |

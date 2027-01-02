@@ -44,7 +44,7 @@ def studio_csv(path):
         return results
 
 
-def authorize(path, monetary=False, calendar_access=False):
+def authorize(path, monetary=False, calendar_access=False, profile=None):
     try:
         from google.auth.transport.requests import AuthorizedSession
         from google_auth_oauthlib.flow import InstalledAppFlow
@@ -57,25 +57,53 @@ def authorize(path, monetary=False, calendar_access=False):
             auth_uri="https://accounts.google.com/o/oauth2/v2/auth",
             token_uri="https://oauth2.googleapis.com/token",  # noqa: S106 - public OAuth endpoint
         )
-        flow = InstalledAppFlow.from_client_config(
-            {"installed": desktop},
-            scopes=["https://www.googleapis.com/auth/calendar.events.owned"]
+        scopes = (
+            ["https://www.googleapis.com/auth/calendar.events.owned"]
             if calendar_access
             else [
                 "https://www.googleapis.com/auth/yt-analytics-monetary.readonly"
                 if monetary
                 else "https://www.googleapis.com/auth/yt-analytics.readonly",
                 "https://www.googleapis.com/auth/youtube.readonly",
-            ],
+            ]
+        )
+        if profile:
+            import keyring
+            from google.auth.transport.requests import Request
+            from google.oauth2.credentials import Credentials
+
+            key = json.dumps([desktop["client_id"], profile, scopes])
+            saved = keyring.get_password("TubeScout", key)
+            if saved:
+                credentials = Credentials(
+                    token=None,
+                    refresh_token=saved,
+                    client_id=desktop["client_id"],
+                    client_secret=desktop["client_secret"],
+                    token_uri=desktop["token_uri"],
+                    scopes=scopes,
+                )
+                credentials.refresh(Request())
+                if credentials.refresh_token and saved != credentials.refresh_token:
+                    keyring.set_password("TubeScout", key, credentials.refresh_token)
+                return AuthorizedSession(credentials)
+        flow = InstalledAppFlow.from_client_config(
+            {"installed": desktop},
+            scopes=scopes,
             autogenerate_code_verifier=True,
         )
         credentials = flow.run_local_server(
             host="127.0.0.1",
             port=0,
-            access_type="online",
+            access_type="offline" if profile else "online",
+            **({"prompt": "consent"} if profile else {}),
             timeout_seconds=180,
             authorization_prompt_message="Review requested Google permissions in your browser.",
         )
+        if profile:
+            if not credentials.refresh_token:
+                raise ValueError("Missing refresh token")
+            keyring.set_password("TubeScout", key, credentials.refresh_token)
         return AuthorizedSession(credentials)
     except Exception:
         raise ValueError("Google authorization failed. Check Desktop client configuration and consent.") from None

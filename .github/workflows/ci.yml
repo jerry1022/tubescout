@@ -16,17 +16,17 @@ jobs:
         python-version: ["3.10", "3.11", "3.12"]
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v6
         with:
           python-version: ${{ matrix.python-version }}
 
       - name: Install package and test tools
         run: |
           python -m pip install --upgrade pip
-          python -m pip install -e ".[dev]"
+          python -m pip install -e ".[dev,owner]"
 
       - name: Ruff
         run: ruff check src tests
@@ -38,3 +38,27 @@ jobs:
         run: |
           python -m pip install build
           python -m build
+
+  browser:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "22"
+      - run: |
+          python -m pip install .
+          npm install --no-save playwright@1.62.1
+          npx playwright install --with-deps chromium --no-shell
+      - name: Exercise the real unpacked extension and creator workspace
+        run: |
+          export TUBESCOUT_DB="$RUNNER_TEMP/demo.db"
+          uvicorn tubescout.web:application --factory --port 8775 &
+          server=$!
+          trap 'kill "$server"' EXIT
+          curl --retry 15 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:8775/creator -o /dev/null
+          node tests/companion.cjs
+          node tests/creator.cjs
