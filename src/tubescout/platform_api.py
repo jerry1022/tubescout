@@ -58,6 +58,10 @@ def platform(db, lock):
             videos = q.getlist("video")
             if action in ("refresh", "jobs"):
                 result = jobs(db, enqueue=post)
+            elif action == "timeline":
+                from tubescout.creator import timeline
+
+                result = timeline(db, int(q.get("after", 0)))
             elif action == "companion":
                 from tubescout.forecast import forecast
                 from tubescout.validate import validate_video_target
@@ -115,6 +119,8 @@ def platform(db, lock):
 
     assets = {
         "/app": ("app.html", "text/html"),
+        "/creator": ("creator.html", "text/html"),
+        "/creator.js": ("creator.js", "text/javascript"),
         "/ops": ("ops.html", "text/html"),
         "/board": ("board.html", "text/html"),
         "/brief": ("brief.html", "text/html"),

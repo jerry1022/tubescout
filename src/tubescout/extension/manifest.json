@@ -1,7 +1,7 @@
 {
  "manifest_version":3,
  "name":"TubeScout Companion",
- "version":"3.7.0",
+ "version":"5.0.0",
  "description":"View locally observed metrics on YouTube and bookmark research ideas.",
  "permissions":["storage"],
  "host_permissions":["http://127.0.0.1/*"],

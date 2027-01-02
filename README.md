@@ -6,7 +6,26 @@ TubeScout is a Python CLI and MCP server. It reads **public** channel and video 
 
 繁體中文（台灣）說明見 [README.zh-TW.md](README.zh-TW.md).
 
-## Creator Studio 4.0
+## Creator workspace 5.0
+
+Run `tubescout serve` and open http://127.0.0.1:8787/creator. Start with the labeled synthetic demo or follow channels in /app and collect snapshots over time. Sync pages through new SQLite records by ID. Reload after pruning or restoring data. The first visit requires the server. Offline mode caches the application shell and demo only. Brand labels, assignments and title trials live in this browser profile and are independent of board permissions.
+
+- Compare latest observed view rates, changes in rank and title edits. A rate uses the last two distinct sample times. Samples vary across channels, new observations may be old uploads, and past videos may have dropped out of the latest sample. Replay sums last-known cumulative views. Wrapped measures first-to-last sampled view changes in a UTC year and exports PNG or silent WebM where supported.
+- Use Ctrl/Cmd+K for sections and simple Chinese ranking queries. Matching uses local titles and channel names. A region keyword cannot establish geography. The rotating network projects up to 18 channels in 3D and links overlapping title tokens.
+- Import JSON from `tubescout lab @demo --idea travel --video VIDEO_ID` to compare opening styles and previously captured thumbnail metrics. Compare old videos against similar formats and record a new title baseline after making edits on YouTube. These are observational comparisons. Try a weekly cadence in the 30-day calendar, compare 90-day view scenarios and edit storyboards.
+- Paste one comment per line for keyword clustering. Use local image files for desktop, phone and search comparisons. Load a single-video `owner` JSON report, matching SRT/VTT and true duration for a retention map. These files stay in the tab.
+
+```bash
+tubescout shorts owned.mp4 captions.srt cuts --count 2
+tubescout screenplay "City walks" llama3.2 --minutes 5
+tubescout daily --refresh --at 00:00 --backup ./private --model llama3.2
+tubescout vault ./before.db
+tubescout vault ./before.db --restore
+```
+
+Use trusted local media you have rights to. Install FFmpeg with libass, libx264 and appropriate fonts on the host. Shorts center-crops 15–60s candidates to 720×1280, burns captions and preserves available audio. Existing output files are never overwritten. Check framing and cuts. Optional `--model NAME` lets local Ollama choose the first clip from caption excerpts. Screenplay and AI daily summaries require a running local Ollama and installed model. Omit the daily model for JSON. Keep the daily process running for UTC schedules. Backups accumulate until manually removed. Stop all writers before restoring a trusted plain SQLite vault. The old DB is backed up alongside it before replacement. Protect these copies like the live database.
+
+## First project
 
 For a first project, install from this checkout and replace the example channel with one you follow.
 
@@ -179,7 +198,7 @@ args = ["--from", "git+https://github.com/jerry1022/tubescout.git", "tubescout",
 
 TubeScout only sees **public** metadata.
 
-- It cannot access private YouTube Studio metrics: CTR, impressions, retention curves, traffic sources, revenue, or Shorts viewed-vs-swiped.
+- Public analysis has no private Studio data. Owners can import CTR from CSV and explicitly authorize Analytics for traffic, single-video retention or separate monetary reports. Shorts viewed-vs-swiped is not inferred.
 - Counts can lag, be rounded, or disappear when a video is private or region-blocked.
 - Shorts vs long-form uses the channel Shorts/Videos tabs when available, then URL and duration heuristics (Shorts are currently up to 3 minutes). Edge cases exist.
 - Search Outlier Scores are relative to the **result set** median for that content type, not each video's full channel history.
@@ -350,7 +369,7 @@ Release tags publish a versioned GHCR image after GitHub assets. For PyPI, confi
 
 For a private CTR comparison use `tubescout owner --csv studio.csv` with the Studio video-level Content and Impressions click-through rate (%) columns. Supply percentages, e.g. 3.2 for 3.2%. CTR comes only from this export. Keep your client file and CSV outside the repository.
 
-Install `pip install '.[owner]'` from source, enable YouTube Analytics API, and create a Desktop OAuth client in Google Cloud. On the owner's computer run `tubescout owner --client /private/client.json --start 2026-01-01 --end 2026-01-31 --video VIDEO_ID`. Consent uses a loopback browser callback and read-only YouTube and Analytics scopes as required by [reports.query](https://developers.google.com/youtube/analytics/reference/reports/query). Omit video for the top 50 by views and channel traffic. A video filter enables retention. The application does not persist tokens or send owner data to MCP. Protect terminal output. Studio date ranges must be aligned manually.
+Install `pip install '.[owner]'` from source, enable YouTube Analytics API, and create a Desktop OAuth client in Google Cloud. On the owner's computer run `tubescout owner --client /private/client.json --start 2026-01-01 --end 2026-01-31 --video VIDEO_ID`. Consent uses a loopback browser callback and read-only YouTube and Analytics scopes as required by [reports.query](https://developers.google.com/youtube/analytics/reference/reports/query). Omit video for the top 50 by views and channel traffic. A video filter enables retention. Owner tokens are transient by default and private data stays outside MCP. For repeat owner reports, add `--profile NAME` to request offline consent and save a refresh token through Python keyring. Use a trusted OS keyring backend. Choose a distinct profile per account. Revoke access in Google Account and delete the TubeScout keyring entry to disconnect. Protect terminal output. Studio date ranges must be aligned manually.
 
 Run `tubescout daily` for a public watchlist briefing, or keep `tubescout daily --at 00:00 --refresh` running for daily UTC updates. Use --prompt for model input or invoke the daily_intelligence MCP prompt on your client. No notifications are sent.
 
